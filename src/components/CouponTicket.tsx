@@ -18,31 +18,33 @@ function SlotChar({
   isLocked: boolean;
   tick: number;
 }) {
-  const isDash = char === "-";
-  const scrambled = isDash
-    ? "-"
-    : GLYPHS[(tick * 7 + index * 13) % GLYPHS.length];
+  const scrambled = GLYPHS[(tick * 7 + index * 13) % GLYPHS.length];
 
   return (
     <motion.span
       initial={false}
-      animate={
+      animate={isLocked ? { scale: [1.24, 1], y: [3, 0] } : { scale: 1, y: 0 }}
+      transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+      className={`inline-flex items-center justify-center font-mono font-extrabold transition-colors duration-200 h-9 w-6 sm:h-11 sm:w-8 rounded-lg text-base sm:text-xl ${
         isLocked
-          ? { scale: [1.28, 1], y: [4, 0] }
-          : { scale: 1, y: 0 }
-      }
-      transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-      className={`inline-flex items-center justify-center font-mono font-extrabold transition-colors duration-200 ${
-        isDash
-          ? "w-3 sm:w-4 text-yellow-300/70"
-          : isLocked
-          ? "h-10 w-7 sm:h-12 sm:w-9 rounded-lg border border-yellow-300/60 bg-yellow-400/15 text-gold-shimmer shadow-[0_0_16px_-4px_rgba(255,215,0,0.65)]"
-          : "h-10 w-7 sm:h-12 sm:w-9 rounded-lg border border-yellow-400/20 bg-black/35 text-yellow-200/70"
-      } text-xl sm:text-2xl`}
+          ? "border border-[#FFD700]/70 bg-gradient-to-b from-[#FFD700]/25 to-[#F5B301]/10 text-gold-shimmer shadow-[0_0_16px_-4px_rgba(255,215,0,0.65)]"
+          : "border border-yellow-400/20 bg-black/40 text-yellow-200/70"
+      }`}
     >
       {isLocked ? char : scrambled}
     </motion.span>
   );
+}
+
+function formatTicketDrawDate(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Kolkata",
+  }).format(dt);
 }
 
 export function CouponTicket({
@@ -60,6 +62,8 @@ export function CouponTicket({
 }) {
   const [revealedChars, setRevealedChars] = useState(0);
   const [tick, setTick] = useState(0);
+  const [sharing, setSharing] = useState(false);
+  const [shareHint, setShareHint] = useState<string | null>(null);
   const prefersReducedMotion = useReducedMotion();
 
   const effectiveRevealedChars = prefersReducedMotion ? couponNumber.length : revealedChars;
@@ -105,7 +109,7 @@ export function CouponTicket({
         }
         return c + 1;
       });
-    }, 110);
+    }, 105);
 
     return () => {
       clearInterval(rollId);
@@ -113,67 +117,170 @@ export function CouponTicket({
     };
   }, [couponNumber, prefersReducedMotion]);
 
-  const handleDownloadImage = () => {
+  const buildTicketCanvas = (): HTMLCanvasElement | null => {
     const canvas = document.createElement("canvas");
-    canvas.width = 1000;
-    canvas.height = 480;
+    canvas.width = 1080;
+    canvas.height = 540;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) return null;
 
-    const grad = ctx.createLinearGradient(0, 0, 1000, 480);
-    grad.addColorStop(0, "#0a0f2c");
-    grad.addColorStop(0.5, "#191547");
-    grad.addColorStop(1, "#0a0f2c");
+    // Midnight navy gradient background
+    const grad = ctx.createLinearGradient(0, 0, 1080, 540);
+    grad.addColorStop(0, "#080d1c");
+    grad.addColorStop(0.5, "#111b3d");
+    grad.addColorStop(1, "#080d1c");
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1000, 480);
+    ctx.fillRect(0, 0, 1080, 540);
 
+    // Subtle gold radial glow
+    const glow = ctx.createRadialGradient(540, 270, 40, 540, 270, 460);
+    glow.addColorStop(0, "rgba(255, 215, 0, 0.14)");
+    glow.addColorStop(1, "rgba(255, 215, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 1080, 540);
+
+    // Outer gold border
     ctx.strokeStyle = "#FFD700";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(20, 20, 960, 440);
+    ctx.lineWidth = 5;
+    ctx.strokeRect(22, 22, 1036, 496);
 
-    ctx.fillStyle = "#FFD700";
+    // Top gold foil header strip
+    const headerGrad = ctx.createLinearGradient(22, 22, 1058, 92);
+    headerGrad.addColorStop(0, "#FFD700");
+    headerGrad.addColorStop(0.5, "#FFF3B0");
+    headerGrad.addColorStop(1, "#F5B301");
+    ctx.fillStyle = headerGrad;
+    ctx.fillRect(22, 22, 1036, 68);
+
+    ctx.fillStyle = "#080d1c";
     ctx.font = "bold 24px sans-serif";
-    ctx.fillText("SLRJ DIGITAL  •  SLRJDIGITAL.IN", 64, 88);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 36px serif";
-    ctx.fillText(campaignName.toUpperCase(), 64, 142);
-
-    ctx.fillStyle = "rgba(255, 215, 0, 0.14)";
-    ctx.fillRect(64, 178, 872, 128);
-    ctx.strokeStyle = "#FFD700";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(64, 178, 872, 128);
-
-    ctx.fillStyle = "#FFD700";
-    ctx.font = "bold 60px monospace";
-    ctx.textAlign = "center";
-    ctx.fillText(couponNumber, 500, 262);
+    ctx.fillText("SLRJ DIGITAL  •  OFFICIAL GOLDEN TICKET", 56, 65);
+    ctx.textAlign = "right";
+    ctx.fillText("2027 LUCKY DRAW", 1024, 65);
     ctx.textAlign = "left";
 
-    ctx.fillStyle = "#e2e8f0";
-    ctx.font = "22px sans-serif";
-    ctx.fillText(`Participant: ${fullName} (${city})`, 64, 360);
-    ctx.fillText(`Draw Date: ${new Date(drawDate).toLocaleDateString()}`, 64, 400);
+    // Campaign name
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 34px serif";
+    ctx.textAlign = "center";
+    ctx.fillText(campaignName.toUpperCase(), 540, 148);
 
+    // Coupon number box
+    ctx.fillStyle = "rgba(255, 215, 0, 0.12)";
+    ctx.fillRect(80, 182, 920, 148);
+    ctx.strokeStyle = "#FFD700";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(80, 182, 920, 148);
+
+    ctx.fillStyle = "#fde68a";
+    ctx.font = "bold 18px monospace";
+    ctx.fillText("OFFICIAL COUPON NUMBER", 540, 218);
+
+    ctx.fillStyle = "#FFD700";
+    ctx.font = "bold 62px monospace";
+    ctx.fillText(couponNumber, 540, 292);
+    ctx.textAlign = "left";
+
+    // Dashed divider
+    ctx.setLineDash([8, 8]);
+    ctx.strokeStyle = "rgba(255, 215, 0, 0.4)";
+    ctx.beginPath();
+    ctx.moveTo(60, 368);
+    ctx.lineTo(1020, 368);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Participant details
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "bold 16px monospace";
+    ctx.fillText("PARTICIPANT", 64, 412);
+    ctx.fillText("CITY", 460, 412);
+    ctx.fillText("DRAW DATE", 760, 412);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 24px sans-serif";
+    ctx.fillText(fullName, 64, 448);
+    ctx.fillText(city, 460, 448);
+    ctx.fillStyle = "#FFD700";
+    ctx.fillText(formatTicketDrawDate(drawDate), 760, 448);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "16px monospace";
+    ctx.fillText("slrjdigital.in  •  Verify your coupon anytime at /check-coupon", 64, 494);
+
+    return canvas;
+  };
+
+  const triggerDownload = (canvas: HTMLCanvasElement) => {
     const link = document.createElement("a");
     link.download = `${couponNumber}.png`;
     link.href = canvas.toDataURL("image/png");
     link.click();
   };
 
-  const whatsappText = encodeURIComponent(
-    `I just unlocked my golden SLRJ Digital New Year 2027 Lucky Draw ticket! Coupon: ${couponNumber}. Register free at ${typeof window !== "undefined" ? window.location.origin : "https://slrjdigital.in"}`
-  );
+  const handleDownloadImage = () => {
+    const canvas = buildTicketCanvas();
+    if (canvas) triggerDownload(canvas);
+  };
+
+  const handleShareWhatsApp = async () => {
+    setSharing(true);
+    setShareHint(null);
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://slrjdigital.in";
+    const shareText = `I just unlocked my golden SLRJ Digital New Year 2027 Lucky Draw ticket! Coupon: ${couponNumber}. Register free at ${origin}`;
+
+    try {
+      const canvas = buildTicketCanvas();
+      if (canvas) {
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob(resolve, "image/png")
+        );
+        if (blob) {
+          const file = new File([blob], `${couponNumber}.png`, { type: "image/png" });
+          if (
+            typeof navigator !== "undefined" &&
+            navigator.canShare &&
+            navigator.canShare({ files: [file] })
+          ) {
+            await navigator.share({
+              files: [file],
+              title: "My SLRJ Digital 2027 Golden Ticket",
+              text: shareText,
+            });
+            setSharing(false);
+            return;
+          }
+          // Desktop fallback: download ticket image + open WhatsApp with message
+          triggerDownload(canvas);
+          setShareHint("Ticket image downloaded — attach it in WhatsApp to send!");
+        }
+      }
+      window.open(
+        `https://wa.me/?text=${encodeURIComponent(shareText)}`,
+        "_blank",
+        "noopener,noreferrer"
+      );
+    } catch {
+      // Ignore user-cancelled share sheet
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  // Group characters by "-" segments with precomputed offsets so segments like "00001" never split across lines
+  const segments = couponNumber.split("-").map((seg, segIdx, arr) => ({
+    seg,
+    startIdx: arr.slice(0, segIdx).reduce((sum, s) => sum + s.length + 1, 0),
+  }));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* 3D Flip Holographic Golden Ticket with Perforated Edges */}
       <motion.div
-        initial={{ rotateY: 90, opacity: 0, scale: 0.9 }}
+        initial={{ rotateY: 90, opacity: 0, scale: 0.92 }}
         animate={{ rotateY: 0, opacity: 1, scale: 1 }}
         transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-        className="relative overflow-hidden rounded-3xl border-2 border-yellow-400/75 bg-gradient-to-br from-[#161c48] via-[#0a0f2c] to-[#261646] p-6 sm:p-8 shadow-[0_0_55px_-10px_rgba(255,215,0,0.5)]"
+        className="relative overflow-hidden rounded-3xl border-2 border-[#FFD700]/80 bg-gradient-to-br from-[#141d47] via-[#0a0f2c] to-[#1d143e] shadow-[0_0_55px_-10px_rgba(255,215,0,0.5)]"
       >
         {/* Holographic shine sweep across ticket */}
         <motion.span
@@ -181,87 +288,100 @@ export function CouponTicket({
           initial={{ x: "-120%" }}
           animate={{ x: "220%" }}
           transition={{ duration: 1.4, delay: 0.4, ease: "easeInOut" }}
-          className="pointer-events-none absolute inset-y-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-yellow-200/15 to-transparent"
+          className="pointer-events-none absolute inset-y-0 z-10 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-yellow-200/15 to-transparent"
         />
 
-        {/* Perforated ticket notches */}
-        <div className="absolute -left-3.5 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full bg-[#0a0f2c] border-r-2 border-yellow-400/60" />
-        <div className="absolute -right-3.5 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full bg-[#0a0f2c] border-l-2 border-yellow-400/60" />
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-yellow-400/40 pb-4">
-          <div className="flex items-center gap-2.5 text-yellow-300 font-mono text-xs tracking-widest uppercase">
-            <img src="/slrj-logo.png" alt="SLRJ Digital" className="h-7 w-auto object-contain" />
+        {/* Gold Foil Top Ribbon */}
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#FFD700] via-[#FFF3B0] to-[#F5B301] px-5 py-3 text-[#080d1c]">
+          <div className="flex items-center gap-2.5 font-mono text-xs font-extrabold tracking-widest uppercase">
+            <img src="/slrj-logo.png" alt="SLRJ Digital" className="h-6 w-auto object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]" />
             <span>GOLDEN TICKET</span>
           </div>
-          <span className="inline-flex items-center gap-1 rounded-full bg-yellow-400/20 border border-yellow-400/50 px-3 py-0.5 font-mono text-[11px] text-yellow-200">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#080d1c]/15 border border-[#080d1c]/25 px-3 py-0.5 font-mono text-[11px] font-bold text-[#080d1c]">
             <Sparkles className="h-3 w-3" />
             2027 ENTRY
           </span>
         </div>
 
-        {/* Slot-Tumbler Coupon Number Reveal */}
-        <motion.div
-          animate={
-            isFullyRevealed
-              ? {
-                  boxShadow: [
-                    "0 0 0px rgba(255,215,0,0)",
-                    "0 0 36px rgba(255,215,0,0.45)",
-                    "0 0 18px rgba(255,215,0,0.22)",
-                  ],
-                }
-              : {}
-          }
-          transition={{ duration: 0.7 }}
-          className="my-6 rounded-2xl border border-yellow-400/45 bg-gradient-to-r from-yellow-400/12 via-yellow-300/20 to-yellow-400/12 p-4 sm:p-5 text-center"
-        >
-          <div className="flex items-center justify-center gap-2 font-mono text-[11px] uppercase tracking-widest text-yellow-200/85">
-            <span>OFFICIAL COUPON NUMBER</span>
-            <AnimatePresence>
-              {isFullyRevealed && (
-                <motion.span
-                  initial={{ opacity: 0, scale: 0.6 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
-                >
-                  <CheckCircle2 className="h-3 w-3" />
-                  LOCKED
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </div>
+        <div className="relative p-5 sm:p-7">
+          {/* Perforated ticket notches */}
+          <div className="absolute -left-3.5 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full bg-[#080d1c] border-r-2 border-[#FFD700]/70" />
+          <div className="absolute -right-3.5 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full bg-[#080d1c] border-l-2 border-[#FFD700]/70" />
 
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-1 sm:gap-1.5">
-            {couponNumber.split("").map((char, idx) => (
-              <SlotChar
-                key={`${couponNumber}-${idx}`}
-                char={char}
-                index={idx}
-                isLocked={idx < effectiveRevealedChars}
-                tick={tick}
-              />
-            ))}
-          </div>
-        </motion.div>
+          {/* Slot-Tumbler Coupon Number Reveal */}
+          <motion.div
+            animate={
+              isFullyRevealed
+                ? {
+                    boxShadow: [
+                      "0 0 0px rgba(255,215,0,0)",
+                      "0 0 36px rgba(255,215,0,0.4)",
+                      "0 0 18px rgba(255,215,0,0.2)",
+                    ],
+                  }
+                : {}
+            }
+            transition={{ duration: 0.7 }}
+            className="rounded-2xl border border-[#FFD700]/45 bg-gradient-to-r from-[#FFD700]/10 via-[#FFD700]/18 to-[#FFD700]/10 px-3 py-4 sm:p-5 text-center"
+          >
+            <div className="flex items-center justify-center gap-2 font-mono text-[11px] uppercase tracking-widest text-yellow-200/90">
+              <span>OFFICIAL COUPON NUMBER</span>
+              <AnimatePresence>
+                {isFullyRevealed && (
+                  <motion.span
+                    initial={{ opacity: 0, scale: 0.6 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 px-2 py-0.5 text-[10px] font-bold text-emerald-300"
+                  >
+                    <CheckCircle2 className="h-3 w-3" />
+                    LOCKED
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </div>
 
-        <div className="grid grid-cols-2 gap-4 text-xs">
-          <div>
-            <span className="text-slate-400 block">PARTICIPANT</span>
-            <span className="font-semibold text-white">{fullName}</span>
-          </div>
-          <div>
-            <span className="text-slate-400 block">CITY</span>
-            <span className="font-semibold text-white">{city}</span>
-          </div>
-          <div>
-            <span className="text-slate-400 block">CAMPAIGN</span>
-            <span className="font-semibold text-yellow-200">{campaignName}</span>
-          </div>
-          <div>
-            <span className="text-slate-400 block">DRAW DATE</span>
-            <span className="font-semibold text-white">
-              {new Date(drawDate).toLocaleDateString()}
-            </span>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-2">
+              {segments.map(({ seg, startIdx }, segIdx) => (
+                <div key={`${seg}-${segIdx}`} className="inline-flex flex-nowrap items-center gap-1">
+                  {seg.split("").map((ch, chIdx) => (
+                    <SlotChar
+                      key={`${couponNumber}-${startIdx + chIdx}`}
+                      char={ch}
+                      index={startIdx + chIdx}
+                      isLocked={startIdx + chIdx < effectiveRevealedChars}
+                      tick={tick}
+                    />
+                  ))}
+                  {segIdx < segments.length - 1 && (
+                    <span className="px-0.5 font-mono text-lg sm:text-xl font-bold text-[#FFD700]/75">
+                      -
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </motion.div>
+
+          {/* Dashed stub divider */}
+          <div className="my-5 border-t border-dashed border-[#FFD700]/30" />
+
+          <div className="grid grid-cols-2 gap-4 text-xs">
+            <div>
+              <span className="font-mono text-[10px] tracking-wider text-slate-400 block">PARTICIPANT</span>
+              <span className="font-semibold text-white text-sm">{fullName}</span>
+            </div>
+            <div>
+              <span className="font-mono text-[10px] tracking-wider text-slate-400 block">CITY</span>
+              <span className="font-semibold text-white text-sm">{city}</span>
+            </div>
+            <div>
+              <span className="font-mono text-[10px] tracking-wider text-slate-400 block">CAMPAIGN</span>
+              <span className="font-semibold text-[#FFD700]">{campaignName}</span>
+            </div>
+            <div>
+              <span className="font-mono text-[10px] tracking-wider text-slate-400 block">DRAW DATE</span>
+              <span className="font-semibold text-white">{formatTicketDrawDate(drawDate)}</span>
+            </div>
           </div>
         </div>
       </motion.div>
@@ -277,18 +397,22 @@ export function CouponTicket({
           <Download className="h-4 w-4" />
           Download Ticket
         </motion.button>
-        <motion.a
+        <motion.button
           whileHover={{ y: -3, scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
-          href={`https://wa.me/?text=${whatsappText}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn-glass inline-flex items-center justify-center gap-2 rounded-xl py-3.5 px-5 text-xs font-bold uppercase tracking-wider text-yellow-200"
+          type="button"
+          onClick={handleShareWhatsApp}
+          disabled={sharing}
+          className="btn-glass inline-flex items-center justify-center gap-2 rounded-xl border border-[#FFD700]/40 py-3.5 px-5 text-xs font-bold uppercase tracking-wider text-[#FFD700] hover:bg-[#FFD700]/10"
         >
           <Share2 className="h-4 w-4" />
-          Share on WhatsApp
-        </motion.a>
+          {sharing ? "Preparing Ticket Image..." : "Share on WhatsApp"}
+        </motion.button>
       </div>
+
+      {shareHint && (
+        <p className="text-center font-mono text-[11px] text-[#FFD700]">{shareHint}</p>
+      )}
     </div>
   );
 }
