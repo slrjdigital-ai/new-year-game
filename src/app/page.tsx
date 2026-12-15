@@ -458,23 +458,33 @@ export default function HomePage() {
             initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
-            className="text-center mb-10"
+            className="text-center mb-12 space-y-2"
           >
             <span className="font-mono text-xs tracking-widest text-yellow-300 uppercase">HOW IT WORKS</span>
             <h2 className="mt-1 font-[family-name:var(--font-playfair)] text-3xl sm:text-4xl font-bold text-white">
               Three Steps to Your Golden Ticket
             </h2>
+            <p className="text-sm text-slate-300">
+              Fast, free, and 100% transparent from registration to draw day.
+            </p>
           </motion.div>
 
           <div className="relative grid gap-6 md:grid-cols-3">
-            {/* Self-drawing connecting line on desktop */}
+            {/* Self-drawing connecting line + traveling energy pulse on desktop */}
             <motion.div
               initial={{ scaleX: 0 }}
               whileInView={{ scaleX: 1 }}
               viewport={{ once: true }}
               transition={{ duration: 0.9, ease: "easeInOut" }}
-              className="hidden md:block absolute top-14 left-[16%] right-[16%] h-[2px] origin-left bg-gradient-to-r from-yellow-400/20 via-yellow-400 to-pink-400/40"
-            />
+              className="hidden md:block absolute top-14 left-[16%] right-[16%] h-[2px] origin-left overflow-hidden bg-gradient-to-r from-yellow-400/20 via-yellow-400/70 to-purple-400/40"
+            >
+              <motion.span
+                aria-hidden="true"
+                animate={{ x: ["-100%", "300%"] }}
+                transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut", repeatDelay: 0.8 }}
+                className="block h-full w-1/3 bg-gradient-to-r from-transparent via-yellow-200 to-transparent"
+              />
+            </motion.div>
 
             {[
               {
@@ -482,38 +492,67 @@ export default function HomePage() {
                 icon: UserPlus,
                 title: "Register Free",
                 desc: "Complete your details in 30 seconds with instant validation.",
+                accent: "from-yellow-400/25 via-amber-400/15 to-purple-500/20",
               },
               {
                 step: "02",
                 icon: Ticket,
                 title: "Get Your Coupon",
                 desc: "Watch your golden SLRJ-2027 ticket reveal with download & WhatsApp share.",
+                accent: "from-yellow-400/30 via-yellow-300/15 to-blue-500/20",
               },
               {
                 step: "03",
                 icon: Gift,
                 title: "Win on Draw Day",
                 desc: "3 lucky winners are chosen fairly via cryptographic draw.",
+                accent: "from-yellow-400/25 via-emerald-400/15 to-purple-500/20",
               },
             ].map((item, idx) => {
               const Icon = item.icon;
               return (
                 <motion.div
                   key={item.step}
-                  initial={{ opacity: 0, y: 24 }}
+                  initial={{ opacity: 0, y: 28 }}
                   whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: idx * 0.15 }}
-                  className="glass-luxury relative z-10 rounded-3xl p-6 text-center"
+                  viewport={{ once: true, amount: 0.2 }}
+                  transition={{ duration: 0.5, delay: idx * 0.14, ease: [0.22, 1, 0.36, 1] }}
+                  whileHover={{ y: -6, scale: 1.02 }}
+                  className="group glass-luxury relative z-10 overflow-hidden rounded-3xl border border-yellow-400/25 p-7 text-center transition-all duration-300 hover:border-yellow-400/60 hover:shadow-[0_22px_50px_-14px_rgba(255,215,0,0.3)]"
                 >
-                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-yellow-400/25 to-purple-500/20 border border-yellow-400/40 text-yellow-300">
-                    <Icon className="h-6 w-6" />
-                  </div>
-                  <span className="font-mono text-[11px] font-bold text-yellow-300">STEP {item.step}</span>
-                  <h3 className="mt-1 font-[family-name:var(--font-playfair)] text-xl font-bold text-white">
+                  {/* Top gold hairline */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-yellow-300/60 to-transparent opacity-60 transition-opacity group-hover:opacity-100"
+                  />
+                  {/* Hover shine sweep */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/10 to-transparent transition-all duration-700 ease-out group-hover:left-[140%]"
+                  />
+                  {/* Subtle Watermark Step Number */}
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-5 top-4 font-[family-name:var(--font-playfair)] text-4xl font-black text-yellow-300/[0.08] transition-colors group-hover:text-yellow-300/[0.16]"
+                  >
+                    {item.step}
+                  </span>
+
+                  <motion.div
+                    whileHover={{ rotate: [0, -6, 6, 0] }}
+                    transition={{ duration: 0.45 }}
+                    className={`relative mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br ${item.accent} border border-yellow-400/45 text-yellow-300 shadow-[0_0_24px_-6px_rgba(255,215,0,0.45)] transition-transform duration-300 group-hover:scale-110`}
+                  >
+                    <Icon className="h-7 w-7" />
+                  </motion.div>
+
+                  <span className="inline-block rounded-full border border-yellow-400/30 bg-yellow-400/10 px-3 py-0.5 font-mono text-[10px] font-bold tracking-widest text-yellow-300">
+                    STEP {item.step}
+                  </span>
+                  <h3 className="mt-2.5 font-[family-name:var(--font-playfair)] text-xl font-bold text-white">
                     {item.title}
                   </h3>
-                  <p className="mt-2 text-sm text-slate-300">{item.desc}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-300">{item.desc}</p>
                 </motion.div>
               );
             })}
@@ -525,50 +564,123 @@ export default function HomePage() {
           <motion.div
             initial={{ opacity: 0, y: 24 }}
             whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-10"
+            viewport={{ once: true, amount: 0.25 }}
+            className="text-center mb-12 space-y-2"
           >
             <span className="font-mono text-xs tracking-widest text-yellow-300 uppercase">LUXURY REWARDS</span>
             <h2 className="mt-1 font-[family-name:var(--font-playfair)] text-3xl sm:text-4xl font-bold text-white">
               New Year 2027 Grand Prizes
             </h2>
+            <p className="text-sm text-slate-300">
+              Three lucky winners will unlock exclusive SLRJ Digital rewards.
+            </p>
           </motion.div>
 
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid gap-6 md:grid-cols-3 md:items-center">
             {[
               {
                 rank: "1ST PRIZE — GOLD",
+                badge: "GRAND WINNER",
                 prize: campaign?.prizeFirst || "75% Discount on Website Development",
-                glow: "border-yellow-400/70 shadow-[0_0_40px_-10px_rgba(255,215,0,0.45)]",
-                iconColor: "text-yellow-300",
+                cardBg:
+                  "bg-gradient-to-b from-[#FFD700]/16 via-[#101b35]/88 to-[#080d1c]/95",
+                borderGlow:
+                  "border-[#FFD700]/75 shadow-[0_0_50px_-12px_rgba(255,215,0,0.55)] hover:shadow-[0_24px_60px_-10px_rgba(255,215,0,0.7)]",
+                medallion:
+                  "from-[#FFD700]/35 to-[#F5B301]/15 border-[#FFD700]/70 text-[#FFD700] shadow-[0_0_28px_-4px_rgba(255,215,0,0.65)]",
+                rankColor: "text-[#FFD700]",
+                badgeClass: "border-[#FFD700]/50 bg-[#FFD700]/15 text-[#FFD700]",
+                elevated: true,
+                autoShine: true,
               },
               {
                 rank: "2ND PRIZE — SILVER",
+                badge: "RUNNER UP",
                 prize: campaign?.prizeSecond || "50% Discount on Website Development",
-                glow: "border-slate-300/50 shadow-[0_0_35px_-12px_rgba(226,232,240,0.35)]",
-                iconColor: "text-slate-200",
+                cardBg:
+                  "bg-gradient-to-b from-slate-200/12 via-[#101b35]/88 to-[#080d1c]/95",
+                borderGlow:
+                  "border-slate-300/55 shadow-[0_0_40px_-14px_rgba(226,232,240,0.4)] hover:shadow-[0_22px_52px_-12px_rgba(226,232,240,0.55)]",
+                medallion:
+                  "from-slate-200/25 to-slate-400/10 border-slate-300/60 text-slate-100 shadow-[0_0_24px_-6px_rgba(226,232,240,0.5)]",
+                rankColor: "text-slate-200",
+                badgeClass: "border-slate-300/40 bg-slate-200/10 text-slate-200",
+                elevated: false,
+                autoShine: false,
               },
               {
                 rank: "3RD PRIZE — BRONZE",
+                badge: "FINALIST",
                 prize: campaign?.prizeThird || "25% Discount on Website Development",
-                glow: "border-amber-500/50 shadow-[0_0_35px_-12px_rgba(245,158,11,0.35)]",
-                iconColor: "text-amber-400",
+                cardBg:
+                  "bg-gradient-to-b from-amber-500/14 via-[#101b35]/88 to-[#080d1c]/95",
+                borderGlow:
+                  "border-amber-500/55 shadow-[0_0_40px_-14px_rgba(245,158,11,0.4)] hover:shadow-[0_22px_52px_-12px_rgba(245,158,11,0.55)]",
+                medallion:
+                  "from-amber-500/25 to-orange-600/10 border-amber-400/60 text-amber-300 shadow-[0_0_24px_-6px_rgba(245,158,11,0.5)]",
+                rankColor: "text-amber-300",
+                badgeClass: "border-amber-400/40 bg-amber-500/10 text-amber-200",
+                elevated: false,
+                autoShine: false,
               },
             ].map((p, idx) => (
               <motion.div
                 key={p.rank}
-                initial={{ opacity: 0, y: 24 }}
+                initial={{ opacity: 0, y: 28 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: idx * 0.12 }}
-                whileHover={{ y: -8, rotateX: 4, rotateY: -4, scale: 1.02 }}
-                className={`glass-luxury rounded-3xl p-7 text-center transition-shadow ${p.glow}`}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.5, delay: idx * 0.14, ease: [0.22, 1, 0.36, 1] }}
+                whileHover={{ y: -10, rotateX: 4, rotateY: -4, scale: 1.03 }}
+                className={`group relative overflow-hidden rounded-3xl border p-7 text-center backdrop-blur-xl transition-all duration-300 [perspective:1000px] ${p.cardBg} ${p.borderGlow} ${
+                  p.elevated ? "md:-translate-y-2 md:py-9" : ""
+                }`}
               >
-                <Award className={`mx-auto h-10 w-10 mb-3 ${p.iconColor}`} />
-                <div className="font-mono text-xs font-bold tracking-widest text-yellow-200">{p.rank}</div>
-                <p className="mt-3 font-[family-name:var(--font-playfair)] text-xl font-bold text-white">
+                {/* Top metallic hairline */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent"
+                />
+
+                {/* Shine sweep (continuous subtle on Gold, hover on all) */}
+                <span
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/15 to-transparent transition-all duration-700 ease-out group-hover:left-[140%] ${
+                    p.autoShine ? "animate-[autoShine_5s_ease-in-out_infinite]" : ""
+                  }`}
+                />
+
+                <div className="mb-4 flex justify-center">
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 font-mono text-[10px] font-bold tracking-widest ${p.badgeClass}`}
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    {p.badge}
+                  </span>
+                </div>
+
+                {/* Floating Medallion Icon */}
+                <motion.div
+                  animate={{ y: [0, -5, 0] }}
+                  transition={{
+                    duration: 3 + idx * 0.4,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                  }}
+                  className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border bg-gradient-to-br ${p.medallion} transition-transform duration-300 group-hover:scale-110`}
+                >
+                  {p.elevated ? <Trophy className="h-8 w-8" /> : <Award className="h-8 w-8" />}
+                </motion.div>
+
+                <div className={`font-mono text-xs font-bold tracking-widest ${p.rankColor}`}>
+                  {p.rank}
+                </div>
+                <p className="mt-3 font-[family-name:var(--font-playfair)] text-xl sm:text-2xl font-bold leading-snug text-white">
                   {p.prize}
                 </p>
+
+                <div className="mt-5 border-t border-white/10 pt-3 font-mono text-[11px] text-slate-300">
+                  1 Lucky Winner Selected Live
+                </div>
               </motion.div>
             ))}
           </div>
