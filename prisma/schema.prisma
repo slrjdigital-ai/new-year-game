@@ -9,13 +9,16 @@ datasource db {
 }
 
 model Player {
-  id            String   @id @default(cuid())
-  fullName      String
-  phone         String   @unique
-  email         String   @unique
-  city          String
-  acceptedTerms Boolean  @default(true)
-  createdAt     DateTime @default(now())
+  id                String   @id @default(cuid())
+  fullName          String
+  phone             String   @unique
+  email             String   @unique
+  city              String
+  acceptedTerms     Boolean  @default(true)
+  razorpayOrderId   String?  @unique
+  razorpayPaymentId String?  @unique
+  amountPaid        Int      @default(11)
+  createdAt         DateTime @default(now())
 
   coupon Coupon?
 }

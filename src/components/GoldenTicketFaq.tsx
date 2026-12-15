@@ -42,9 +42,10 @@ export interface GoldenTicketFaqItem {
  */
 export const GOLDEN_TICKET_FAQS: GoldenTicketFaqItem[] = [
   {
-    id: "free-registration",
-    question: "Is registration completely free?",
-    answer: "Yes. Entering costs nothing and there are no hidden charges.",
+    id: "entry-fee",
+    question: "How much does registration cost?",
+    answer:
+      "Registration is just ₹11 via Razorpay (UPI, cards, netbanking) with no hidden charges.",
     icon: Ticket,
   },
   {

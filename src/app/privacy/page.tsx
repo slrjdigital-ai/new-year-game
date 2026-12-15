@@ -12,7 +12,7 @@ export default function PrivacyPage() {
         </h1>
         <div className="glass-luxury rounded-3xl p-6 sm:p-8 space-y-4 leading-relaxed">
           <p>
-            <strong>1. Eligibility &amp; Free Entry:</strong> Participation in the SLRJ Digital New Year 2027 Lucky Draw is free and open to individuals and business owners. Only one registration per WhatsApp phone number and per email address is allowed.
+            <strong>1. Eligibility &amp; Entry Fee:</strong> Participation in the SLRJ Digital New Year 2027 Lucky Draw requires a one-time ₹11 entry fee via Razorpay and is open to individuals and business owners. Only one registration per WhatsApp phone number and per email address is allowed.
           </p>
           <p>
             <strong>2. Fair Random Selection:</strong> On or after the published draw date, 3 distinct winning coupon numbers are chosen using a cryptographically secure random generator (`crypto.randomInt`), ensuring every active coupon has an equal chance.

@@ -257,7 +257,7 @@ export function CouponTicket({
     setSharing(true);
     setShareHint(null);
     const origin = typeof window !== "undefined" ? window.location.origin : "https://slrjdigital.in";
-    const shareText = `I just unlocked my golden SLRJ Digital New Year 2027 Lucky Draw ticket! Coupon: ${couponNumber}. Register free at ${origin}`;
+    const shareText = `I just unlocked my golden SLRJ Digital New Year 2027 Lucky Draw ticket! Coupon: ${couponNumber}. Enter for ₹11 at ${origin}`;
 
     try {
       const canvas = await buildTicketCanvas();
