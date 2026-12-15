@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MessageCircle } from "lucide-react";
 
 export function GlobalUXLayer({ children }: { children: React.ReactNode }) {
   const [pos, setPos] = useState({ x: -200, y: -200 });
@@ -33,17 +32,6 @@ export function GlobalUXLayer({ children }: { children: React.ReactNode }) {
       )}
 
       {children}
-
-      {/* Floating WhatsApp Contact Button */}
-      <a
-        href="https://wa.me/?text=Hi%20SLRJ%20Digital!%20I%20have%20a%20question%20about%20the%20New%20Year%202027%20Lucky%20Draw."
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="Contact SLRJ Digital on WhatsApp"
-        className="fixed bottom-5 right-5 z-40 flex h-13 w-13 items-center justify-center rounded-full bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-lg shadow-emerald-500/35 transition-transform hover:scale-110 active:scale-95"
-      >
-        <MessageCircle className="h-6 w-6" />
-      </a>
     </>
   );
 }

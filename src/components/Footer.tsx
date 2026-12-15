@@ -91,7 +91,7 @@ export function Footer() {
   const pathname = usePathname();
   const prefersReducedMotion = useReducedMotion();
   const [drawDate, setDrawDate] = useState(DEFAULT_DRAW_DATE);
-  const [countdown, setCountdown] = useState(() => getMiniCountdown(DEFAULT_DRAW_DATE));
+  const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0 });
   const [showBackToTop, setShowBackToTop] = useState(false);
 
   const hideCtaBand = pathname === "/register" || pathname?.startsWith("/register");
@@ -113,10 +113,13 @@ export function Footer() {
   }, []);
 
   useEffect(() => {
-    const id = setInterval(() => {
-      setCountdown(getMiniCountdown(drawDate));
-    }, 15000);
-    return () => clearInterval(id);
+    const update = () => setCountdown(getMiniCountdown(drawDate));
+    const initId = setTimeout(update, 0);
+    const id = setInterval(update, 15000);
+    return () => {
+      clearTimeout(initId);
+      clearInterval(id);
+    };
   }, [drawDate]);
 
   useEffect(() => {
@@ -192,7 +195,7 @@ export function Footer() {
         ))}
       </div>
 
-      <div className="relative mx-auto max-w-6xl px-4 pt-10 pb-24 sm:px-6 md:pb-10 space-y-10">
+      <div className="relative mx-auto max-w-6xl px-4 py-10 sm:px-6 space-y-10">
         {/* 2. FINAL CALL-TO-ACTION BAND (hidden on /register) */}
         {!hideCtaBand && (
           <section
@@ -395,7 +398,7 @@ export function Footer() {
         </div>
 
         {/* 5. BOTTOM BAR */}
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-[#FFD700]/20 pt-6 text-xs text-slate-300 sm:flex-row pr-16 md:pr-0">
+        <div className="flex flex-col items-center justify-between gap-4 border-t border-[#FFD700]/20 pt-6 text-xs text-slate-300 sm:flex-row">
           <p>© 2027 {FOOTER_CONFIG.brandName}. All rights reserved.</p>
 
           <div className="flex items-center gap-4">
