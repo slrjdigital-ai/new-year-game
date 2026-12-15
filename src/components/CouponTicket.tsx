@@ -117,12 +117,23 @@ export function CouponTicket({
     };
   }, [couponNumber, prefersReducedMotion]);
 
-  const buildTicketCanvas = (): HTMLCanvasElement | null => {
+  const loadLogoImage = (): Promise<HTMLImageElement | null> =>
+    new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = "/slrj-logo.png";
+    });
+
+  const buildTicketCanvas = async (): Promise<HTMLCanvasElement | null> => {
     const canvas = document.createElement("canvas");
     canvas.width = 1080;
     canvas.height = 540;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
+
+    const logoImg = await loadLogoImage();
 
     // Midnight navy gradient background
     const grad = ctx.createLinearGradient(0, 0, 1080, 540);
@@ -145,68 +156,87 @@ export function CouponTicket({
     ctx.strokeRect(22, 22, 1036, 496);
 
     // Top gold foil header strip
-    const headerGrad = ctx.createLinearGradient(22, 22, 1058, 92);
+    const headerGrad = ctx.createLinearGradient(22, 22, 1058, 98);
     headerGrad.addColorStop(0, "#FFD700");
     headerGrad.addColorStop(0.5, "#FFF3B0");
     headerGrad.addColorStop(1, "#F5B301");
     ctx.fillStyle = headerGrad;
-    ctx.fillRect(22, 22, 1036, 68);
+    ctx.fillRect(22, 22, 1036, 78);
+
+    if (logoImg) {
+      // Dark navy pill behind logo so white & purple brand marks stay crisp
+      ctx.fillStyle = "#080d1c";
+      ctx.beginPath();
+      ctx.roundRect(44, 31, 188, 60, 12);
+      ctx.fill();
+      const aspect = logoImg.width / Math.max(1, logoImg.height);
+      const drawH = 44;
+      const drawW = Math.min(164, drawH * aspect);
+      ctx.drawImage(logoImg, 44 + (188 - drawW) / 2, 39, drawW, drawH);
+
+      ctx.fillStyle = "#080d1c";
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillText("OFFICIAL GOLDEN TICKET", 252, 69);
+    } else {
+      ctx.fillStyle = "#080d1c";
+      ctx.font = "bold 24px sans-serif";
+      ctx.fillText("SLRJ DIGITAL  •  OFFICIAL GOLDEN TICKET", 56, 69);
+    }
 
     ctx.fillStyle = "#080d1c";
-    ctx.font = "bold 24px sans-serif";
-    ctx.fillText("SLRJ DIGITAL  •  OFFICIAL GOLDEN TICKET", 56, 65);
+    ctx.font = "bold 22px sans-serif";
     ctx.textAlign = "right";
-    ctx.fillText("2027 LUCKY DRAW", 1024, 65);
+    ctx.fillText("2027 LUCKY DRAW", 1024, 69);
     ctx.textAlign = "left";
 
     // Campaign name
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 34px serif";
     ctx.textAlign = "center";
-    ctx.fillText(campaignName.toUpperCase(), 540, 148);
+    ctx.fillText(campaignName.toUpperCase(), 540, 154);
 
     // Coupon number box
     ctx.fillStyle = "rgba(255, 215, 0, 0.12)";
-    ctx.fillRect(80, 182, 920, 148);
+    ctx.fillRect(80, 186, 920, 148);
     ctx.strokeStyle = "#FFD700";
     ctx.lineWidth = 2.5;
-    ctx.strokeRect(80, 182, 920, 148);
+    ctx.strokeRect(80, 186, 920, 148);
 
     ctx.fillStyle = "#fde68a";
     ctx.font = "bold 18px monospace";
-    ctx.fillText("OFFICIAL COUPON NUMBER", 540, 218);
+    ctx.fillText("OFFICIAL COUPON NUMBER", 540, 222);
 
     ctx.fillStyle = "#FFD700";
     ctx.font = "bold 62px monospace";
-    ctx.fillText(couponNumber, 540, 292);
+    ctx.fillText(couponNumber, 540, 296);
     ctx.textAlign = "left";
 
     // Dashed divider
     ctx.setLineDash([8, 8]);
     ctx.strokeStyle = "rgba(255, 215, 0, 0.4)";
     ctx.beginPath();
-    ctx.moveTo(60, 368);
-    ctx.lineTo(1020, 368);
+    ctx.moveTo(60, 372);
+    ctx.lineTo(1020, 372);
     ctx.stroke();
     ctx.setLineDash([]);
 
     // Participant details
     ctx.fillStyle = "#94a3b8";
     ctx.font = "bold 16px monospace";
-    ctx.fillText("PARTICIPANT", 64, 412);
-    ctx.fillText("CITY", 460, 412);
-    ctx.fillText("DRAW DATE", 760, 412);
+    ctx.fillText("PARTICIPANT", 64, 414);
+    ctx.fillText("CITY", 460, 414);
+    ctx.fillText("DRAW DATE", 760, 414);
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "bold 24px sans-serif";
-    ctx.fillText(fullName, 64, 448);
-    ctx.fillText(city, 460, 448);
+    ctx.fillText(fullName, 64, 450);
+    ctx.fillText(city, 460, 450);
     ctx.fillStyle = "#FFD700";
-    ctx.fillText(formatTicketDrawDate(drawDate), 760, 448);
+    ctx.fillText(formatTicketDrawDate(drawDate), 760, 450);
 
     ctx.fillStyle = "#94a3b8";
     ctx.font = "16px monospace";
-    ctx.fillText("slrjdigital.in  •  Verify your coupon anytime at /check-coupon", 64, 494);
+    ctx.fillText("slrjdigital.in  •  Verify your coupon anytime at /check-coupon", 64, 496);
 
     return canvas;
   };
@@ -218,8 +248,8 @@ export function CouponTicket({
     link.click();
   };
 
-  const handleDownloadImage = () => {
-    const canvas = buildTicketCanvas();
+  const handleDownloadImage = async () => {
+    const canvas = await buildTicketCanvas();
     if (canvas) triggerDownload(canvas);
   };
 
@@ -230,7 +260,7 @@ export function CouponTicket({
     const shareText = `I just unlocked my golden SLRJ Digital New Year 2027 Lucky Draw ticket! Coupon: ${couponNumber}. Register free at ${origin}`;
 
     try {
-      const canvas = buildTicketCanvas();
+      const canvas = await buildTicketCanvas();
       if (canvas) {
         const blob = await new Promise<Blob | null>((resolve) =>
           canvas.toBlob(resolve, "image/png")
@@ -292,9 +322,11 @@ export function CouponTicket({
         />
 
         {/* Gold Foil Top Ribbon */}
-        <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#FFD700] via-[#FFF3B0] to-[#F5B301] px-5 py-3 text-[#080d1c]">
-          <div className="flex items-center gap-2.5 font-mono text-xs font-extrabold tracking-widest uppercase">
-            <img src="/slrj-logo.png" alt="SLRJ Digital" className="h-6 w-auto object-contain drop-shadow-[0_1px_2px_rgba(0,0,0,0.35)]" />
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-[#FFD700] via-[#FFF3B0] to-[#F5B301] px-4 py-2.5 sm:px-5 text-[#080d1c]">
+          <div className="flex items-center gap-3 font-mono text-xs font-extrabold tracking-widest uppercase">
+            <span className="inline-flex items-center rounded-xl bg-[#080d1c] px-2.5 py-1 shadow-sm ring-1 ring-[#080d1c]/20">
+              <img src="/slrj-logo.png" alt="SLRJ Digital" className="h-7 w-auto object-contain" />
+            </span>
             <span>GOLDEN TICKET</span>
           </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-[#080d1c]/15 border border-[#080d1c]/25 px-3 py-0.5 font-mono text-[11px] font-bold text-[#080d1c]">
