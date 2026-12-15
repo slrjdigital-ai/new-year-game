@@ -77,15 +77,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Please enter a valid WhatsApp phone number." }, { status: 400 });
     }
 
-    const [existingPhone, existingEmail, latestCoupon] = await Promise.all([
-      prisma.player.findUnique({ where: { phone: cleanPhone } }),
-      prisma.player.findUnique({ where: { email: cleanEmail } }),
-      prisma.coupon.findFirst({
-        orderBy: { couponNumber: "desc" },
-        select: { couponNumber: true },
-      }),
-    ]);
-
+    const existingPhone = await prisma.player.findUnique({ where: { phone: cleanPhone } });
     if (existingPhone) {
       return NextResponse.json(
         { error: "This WhatsApp number is already registered. Use 'Check My Coupon' to view your ticket." },
@@ -93,12 +85,18 @@ export async function POST(req: Request) {
       );
     }
 
+    const existingEmail = await prisma.player.findUnique({ where: { email: cleanEmail } });
     if (existingEmail) {
       return NextResponse.json(
         { error: "This email address is already registered. Only one entry per person is allowed." },
         { status: 409 }
       );
     }
+
+    const latestCoupon = await prisma.coupon.findFirst({
+      orderBy: { couponNumber: "desc" },
+      select: { couponNumber: true },
+    });
 
     const lastSeqMatch = latestCoupon?.couponNumber?.match(/(\d+)$/);
     const seq = lastSeqMatch ? Number(lastSeqMatch[1]) + 1 : 1;

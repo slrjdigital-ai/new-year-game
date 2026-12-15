@@ -21,20 +21,21 @@ export async function GET(req: Request) {
     const cityFilter = searchParams.get("city") || "ALL";
     const format = searchParams.get("format") || "json";
 
-    const [players, campaign, winners, auditLogs] = await Promise.all([
-      prisma.player.findMany({
-        include: { coupon: true },
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.campaignConfig.findUnique({ where: { id: "default" } }),
-      prisma.winner.findMany({
-        include: {
-          coupon: { include: { player: true } },
-        },
-        orderBy: { rank: "asc" },
-      }),
-      prisma.auditLog.findMany({ orderBy: { createdAt: "desc" }, take: 50 }),
-    ]);
+    // Run sequentially so serverless/session-mode DB pools never exhaust connections
+    const players = await prisma.player.findMany({
+      include: { coupon: true },
+      orderBy: { createdAt: "desc" },
+    });
+    const campaign = await prisma.campaignConfig.findUnique({ where: { id: "default" } });
+    const winners = await prisma.winner.findMany({
+      include: {
+        coupon: { include: { player: true } },
+      },
+      orderBy: { rank: "asc" },
+    });
+    const auditLogs = await prisma.auditLog
+      .findMany({ orderBy: { createdAt: "desc" }, take: 50 })
+      .catch(() => []);
 
     const filteredPlayers = players.filter((p) => {
       if (cityFilter !== "ALL" && p.city.toLowerCase() !== cityFilter.toLowerCase()) return false;
