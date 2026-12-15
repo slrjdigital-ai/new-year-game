@@ -27,7 +27,7 @@ export async function POST() {
     }
 
     const eligibleCoupons = await prisma.coupon.findMany({
-      where: { status: "ACTIVE" },
+      where: { status: "ACTIVE", isUnlocked: true },
       include: { player: true },
     });
 

@@ -292,8 +292,8 @@ export default function AdminDashboardPage() {
         )}
       </AnimatePresence>
 
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-6">
-        <div className="flex flex-wrap gap-2">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 space-y-6">
+        <div className="flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
           {[
             { id: "overview", label: "Dashboard & Charts", icon: BarChart3 },
             { id: "players", label: `Players (${data.totalRegistrations})`, icon: Users },
@@ -351,55 +351,286 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="grid gap-6 lg:grid-cols-2">
+              {/* Registrations Per Day — Area & Line Graph */}
               <div className="glass-luxury rounded-2xl p-6">
-                <h2 className="font-[family-name:var(--font-playfair)] text-xl font-bold text-white mb-5">
-                  Registrations Per Day
-                </h2>
-                <div className="flex items-end gap-3 h-48 pt-4">
-                  {data.registrationsPerDay.map((d, idx) => (
-                    <div key={d.date} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
-                      <span className="font-mono text-[11px] text-yellow-200">{d.count}</span>
-                      <motion.div
-                        initial={{ height: 0 }}
-                        animate={{ height: `${Math.max(10, (d.count / maxDaily) * 100)}%` }}
-                        transition={{ duration: 0.6, delay: idx * 0.06 }}
-                        className="w-full rounded-t-lg bg-gradient-to-t from-[#F5B301] to-[#FFD700]"
-                      />
-                      <span className="font-mono text-[10px] text-slate-400 truncate max-w-full">
-                        {d.date.slice(5)}
-                      </span>
-                    </div>
-                  ))}
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="font-[family-name:var(--font-playfair)] text-xl font-bold text-white">
+                    Registrations Per Day
+                  </h2>
+                  <span className="font-mono text-[11px] text-yellow-300/80 uppercase tracking-wider">
+                    Daily Trend
+                  </span>
                 </div>
+
+                {data.registrationsPerDay.length === 0 ? (
+                  <div className="h-52 flex items-center justify-center text-xs text-slate-400">
+                    No registration data yet.
+                  </div>
+                ) : (
+                  (() => {
+                    const rows = data.registrationsPerDay;
+                    const W = 460;
+                    const H = 200;
+                    const padL = 34;
+                    const padR = 20;
+                    const padT = 22;
+                    const padB = 30;
+                    const plotW = W - padL - padR;
+                    const plotH = H - padT - padB;
+                    const yMax = Math.max(2, maxDaily);
+
+                    const pts = rows.map((d, i) => {
+                      const x =
+                        rows.length === 1
+                          ? padL + plotW / 2
+                          : padL + (i / (rows.length - 1)) * plotW;
+                      const y = padT + plotH - (d.count / yMax) * plotH;
+                      return { ...d, x, y };
+                    });
+
+                    const linePath = pts
+                      .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+                      .join(" ");
+                    const areaPath =
+                      pts.length > 1
+                        ? `${linePath} L ${pts[pts.length - 1].x.toFixed(1)} ${padT + plotH} L ${pts[0].x.toFixed(1)} ${padT + plotH} Z`
+                        : "";
+
+                    const yTicks = [0, Math.ceil(yMax / 2), yMax];
+
+                    return (
+                      <div className="w-full overflow-x-auto">
+                        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-52 overflow-visible">
+                          <defs>
+                            <linearGradient id="regAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="0%" stopColor="#FFD700" stopOpacity="0.38" />
+                              <stop offset="100%" stopColor="#FFD700" stopOpacity="0.02" />
+                            </linearGradient>
+                          </defs>
+
+                          {/* Horizontal Gridlines & Y-Axis Labels */}
+                          {yTicks.map((tick) => {
+                            const ty = padT + plotH - (tick / yMax) * plotH;
+                            return (
+                              <g key={tick}>
+                                <line
+                                  x1={padL}
+                                  y1={ty}
+                                  x2={W - padR}
+                                  y2={ty}
+                                  stroke="rgba(255,255,255,0.09)"
+                                  strokeDasharray="4 4"
+                                />
+                                <text
+                                  x={padL - 8}
+                                  y={ty + 3}
+                                  textAnchor="end"
+                                  className="fill-slate-400 text-[10px] font-mono"
+                                >
+                                  {tick}
+                                </text>
+                              </g>
+                            );
+                          })}
+
+                          {/* Axes */}
+                          <line
+                            x1={padL}
+                            y1={padT}
+                            x2={padL}
+                            y2={padT + plotH}
+                            stroke="rgba(255,255,255,0.18)"
+                          />
+                          <line
+                            x1={padL}
+                            y1={padT + plotH}
+                            x2={W - padR}
+                            y2={padT + plotH}
+                            stroke="rgba(255,255,255,0.18)"
+                          />
+
+                          {/* Area Fill (multi-point) or Slim Bar (single point) */}
+                          {pts.length > 1 ? (
+                            <>
+                              <motion.path
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 0.6 }}
+                                d={areaPath}
+                                fill="url(#regAreaGrad)"
+                              />
+                              <motion.path
+                                initial={{ pathLength: 0 }}
+                                animate={{ pathLength: 1 }}
+                                transition={{ duration: 0.8 }}
+                                d={linePath}
+                                fill="none"
+                                stroke="#FFD700"
+                                strokeWidth={2.5}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
+                            </>
+                          ) : (
+                            <motion.rect
+                              initial={{ height: 0, y: padT + plotH }}
+                              animate={{
+                                height: padT + plotH - pts[0].y,
+                                y: pts[0].y,
+                              }}
+                              transition={{ duration: 0.5 }}
+                              x={pts[0].x - 16}
+                              width={32}
+                              rx={6}
+                              fill="url(#regAreaGrad)"
+                              stroke="#FFD700"
+                              strokeWidth={1.5}
+                            />
+                          )}
+
+                          {/* Data Points + Labels */}
+                          {pts.map((p) => (
+                            <g key={p.date}>
+                              <circle
+                                cx={p.x}
+                                cy={p.y}
+                                r={5}
+                                fill="#0A0F2C"
+                                stroke="#FFD700"
+                                strokeWidth={2.5}
+                              />
+                              <text
+                                x={p.x}
+                                y={p.y - 10}
+                                textAnchor="middle"
+                                className="fill-yellow-200 text-[11px] font-mono font-bold"
+                              >
+                                {p.count}
+                              </text>
+                              <text
+                                x={p.x}
+                                y={padT + plotH + 18}
+                                textAnchor="middle"
+                                className="fill-slate-400 text-[10px] font-mono"
+                              >
+                                {p.date.slice(5)}
+                              </text>
+                            </g>
+                          ))}
+                        </svg>
+                      </div>
+                    );
+                  })()
+                )}
               </div>
 
+              {/* City Breakdown — Donut Chart + Legend */}
               <div className="glass-luxury rounded-2xl p-6">
-                <h2 className="font-[family-name:var(--font-playfair)] text-xl font-bold text-white mb-4">
-                  City Breakdown
-                </h2>
-                <div className="space-y-3 max-h-52 overflow-y-auto pr-1">
-                  {data.cityBreakdown.map((c) => {
-                    const pct = Math.round((c.count / Math.max(1, data.totalRegistrations)) * 100);
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="font-[family-name:var(--font-playfair)] text-xl font-bold text-white">
+                    City Breakdown
+                  </h2>
+                  <span className="font-mono text-[11px] text-yellow-300/80 uppercase tracking-wider">
+                    Distribution
+                  </span>
+                </div>
+
+                {data.cityBreakdown.length === 0 ? (
+                  <div className="h-52 flex items-center justify-center text-xs text-slate-400">
+                    No city data yet.
+                  </div>
+                ) : (
+                  (() => {
+                    const palette = [
+                      "#FFD700",
+                      "#FF3D9A",
+                      "#2F6BFF",
+                      "#34D399",
+                      "#A78BFA",
+                      "#FB923C",
+                    ];
+                    const total = Math.max(1, data.totalRegistrations);
+                    const r = 56;
+                    const circ = 2 * Math.PI * r;
+                    let cumulativePct = 0;
+
                     return (
-                      <div key={c.city} className="space-y-1">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-white font-medium">{c.city}</span>
-                          <span className="font-mono text-yellow-200">
-                            {c.count} ({pct}%)
-                          </span>
+                      <div className="flex flex-col sm:flex-row items-center gap-6 py-2">
+                        {/* SVG Donut Graph */}
+                        <div className="relative w-40 h-40 shrink-0 flex items-center justify-center">
+                          <svg viewBox="0 0 148 148" className="w-full h-full -rotate-90">
+                            <circle
+                              cx="74"
+                              cy="74"
+                              r={r}
+                              fill="none"
+                              stroke="rgba(255,255,255,0.08)"
+                              strokeWidth="18"
+                            />
+                            {data.cityBreakdown.map((c, idx) => {
+                              const frac = c.count / total;
+                              const dashLen = frac * circ;
+                              const dashOffset = -cumulativePct * circ;
+                              cumulativePct += frac;
+                              const color = palette[idx % palette.length];
+                              return (
+                                <motion.circle
+                                  key={c.city}
+                                  cx="74"
+                                  cy="74"
+                                  r={r}
+                                  fill="none"
+                                  stroke={color}
+                                  strokeWidth="18"
+                                  strokeDasharray={`${dashLen} ${circ - dashLen}`}
+                                  strokeDashoffset={dashOffset}
+                                  initial={{ opacity: 0 }}
+                                  animate={{ opacity: 1 }}
+                                  transition={{ duration: 0.5, delay: idx * 0.08 }}
+                                />
+                              );
+                            })}
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span className="font-mono text-[10px] text-slate-400 uppercase">
+                              Total
+                            </span>
+                            <span className="font-[family-name:var(--font-playfair)] text-2xl font-extrabold text-gold-shimmer">
+                              {data.totalRegistrations}
+                            </span>
+                          </div>
                         </div>
-                        <div className="h-2 rounded-full bg-white/10 overflow-hidden">
-                          <motion.div
-                            initial={{ width: 0 }}
-                            animate={{ width: `${pct}%` }}
-                            transition={{ duration: 0.7 }}
-                            className="h-full bg-gradient-to-r from-[#FFD700] to-pink-400 rounded-full"
-                          />
+
+                        {/* Legend */}
+                        <div className="flex-1 w-full space-y-2.5 max-h-48 overflow-y-auto pr-1">
+                          {data.cityBreakdown.map((c, idx) => {
+                            const pct = Math.round((c.count / total) * 100);
+                            const color = palette[idx % palette.length];
+                            return (
+                              <div
+                                key={c.city}
+                                className="flex items-center justify-between gap-3 rounded-xl bg-white/5 px-3 py-2 text-xs"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span
+                                    className="h-2.5 w-2.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: color }}
+                                  />
+                                  <span className="text-white font-medium capitalize truncate">
+                                    {c.city}
+                                  </span>
+                                </div>
+                                <span className="font-mono text-yellow-200 shrink-0">
+                                  {c.count} ({pct}%)
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     );
-                  })}
-                </div>
+                  })()
+                )}
               </div>
             </div>
           </div>

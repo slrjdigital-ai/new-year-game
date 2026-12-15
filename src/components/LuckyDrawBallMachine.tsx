@@ -1,303 +1,820 @@
-"use client";
+'use client';
 
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import confetti from "canvas-confetti";
-import { Sparkles, Ticket } from "lucide-react";
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import Matter from 'matter-js';
+import confetti from 'canvas-confetti';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Sparkles, Ticket } from 'lucide-react';
 
-interface Ball {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  r: number;
+interface BallMeta {
   num: number;
-  palette: "gold" | "white" | "pink";
+  fillLight: string;
+  fillMid: string;
+  fillDark: string;
+  stroke: string;
+  textColor: string;
+}
+
+const BALL_PALETTE = [
+  {
+    fillLight: '#FFF7B2',
+    fillMid: '#FFD700',
+    fillDark: '#C98A00',
+    stroke: '#8F6000',
+    textColor: '#1A1200',
+  },
+  {
+    fillLight: '#FFFFFF',
+    fillMid: '#FFFDF5',
+    fillDark: '#D8D2C0',
+    stroke: '#9E9680',
+    textColor: '#0A0F2C',
+  },
+  {
+    fillLight: '#FF9ECF',
+    fillMid: '#FF3D9A',
+    fillDark: '#B81466',
+    stroke: '#7D0943',
+    textColor: '#FFFFFF',
+  },
+  {
+    fillLight: '#8CB4FF',
+    fillMid: '#2F6BFF',
+    fillDark: '#123BA8',
+    stroke: '#0A246E',
+    textColor: '#FFFFFF',
+  },
+];
+
+const SAMPLE_COUPONS = [
+  'SLRJ-2027-00009',
+  'SLRJ-2027-00027',
+  'SLRJ-2027-00042',
+  'SLRJ-2027-00068',
+  'SLRJ-2027-00105',
+];
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawBall(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  angle: number,
+  meta: BallMeta
+) {
+  ctx.save();
+
+  // Radial 3D shading (light from upper-left)
+  const grad = ctx.createRadialGradient(
+    x - radius * 0.34,
+    y - radius * 0.34,
+    radius * 0.08,
+    x,
+    y,
+    radius
+  );
+  grad.addColorStop(0, meta.fillLight);
+  grad.addColorStop(0.55, meta.fillMid);
+  grad.addColorStop(1, meta.fillDark);
+
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Thin darker outline for crisp separation
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = meta.stroke;
+  ctx.stroke();
+
+  // Rotating printed number
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = meta.textColor;
+  ctx.font = `800 ${Math.max(9, Math.round(radius * 0.78))}px system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(meta.num), 0, 0.5);
+  ctx.restore();
+
+  // Fixed specular highlight dot
+  ctx.beginPath();
+  ctx.ellipse(
+    x - radius * 0.36,
+    y - radius * 0.36,
+    radius * 0.22,
+    radius * 0.13,
+    -Math.PI / 4,
+    0,
+    Math.PI * 2
+  );
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+  ctx.fill();
+
+  ctx.restore();
 }
 
 export function LuckyDrawBallMachine({ playerCount }: { playerCount: number }) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const boostUntilRef = useRef<number>(0);
-  const ballsRef = useRef<Ball[]>([]);
-  const prevCountRef = useRef<number>(playerCount);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const [reducedOrLowPower, setReducedOrLowPower] = useState(false);
-  const [poppedCoupon, setPoppedCoupon] = useState<string | null>(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [drawnCoupon, setDrawnCoupon] = useState<string | null>(null);
+  const [isSurging, setIsSurging] = useState(false);
 
-  const triggerShake = () => {
-    boostUntilRef.current = performance.now() + 1400;
-  };
+  const surgeUntilRef = useRef<number>(0);
+  const prevPlayerCountRef = useRef<number>(playerCount);
+  const pendingDropRef = useRef<number>(0);
 
   useEffect(() => {
-    if (playerCount > prevCountRef.current && ballsRef.current.length > 0) {
-      const idx = ballsRef.current.length + 1;
-      ballsRef.current.push({
-        x: 130,
-        y: 30,
-        vx: (Math.random() - 0.5) * 4,
-        vy: 4,
-        r: 11,
-        num: idx,
-        palette: "gold",
-      });
-      if (ballsRef.current.length > 40) ballsRef.current.shift();
-      triggerShake();
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setReducedMotion(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  useEffect(() => {
+    if (playerCount > prevPlayerCountRef.current) {
+      pendingDropRef.current += Math.min(
+        3,
+        playerCount - prevPlayerCountRef.current
+      );
+      surgeUntilRef.current = performance.now() + 1200;
     }
-    prevCountRef.current = playerCount;
+    prevPlayerCountRef.current = playerCount;
   }, [playerCount]);
 
-  useEffect(() => {
-    if (reducedOrLowPower) return;
-    const id = setInterval(() => {
-      const sampleNum = String(Math.floor(Math.random() * Math.max(12, playerCount)) + 1).padStart(5, "0");
-      setPoppedCoupon(`SLRJ-2027-${sampleNum}`);
-      triggerShake();
-      confetti({
-        particleCount: 18,
-        spread: 45,
-        origin: { y: 0.52 },
-        colors: ["#FFD700", "#FFB300", "#FFFDF5", "#F472B6"],
-      });
-      setTimeout(() => setPoppedCoupon(null), 3000);
-    }, 7000);
-    return () => clearInterval(id);
-  }, [playerCount, reducedOrLowPower]);
+  const triggerShake = useCallback(() => {
+    if (reducedMotion) return;
+    surgeUntilRef.current = performance.now() + 1300;
+    setIsSurging(true);
+    setTimeout(() => setIsSurging(false), 600);
+  }, [reducedMotion]);
 
   useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const lowCores = typeof navigator !== "undefined" && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2;
-    if (mq.matches || lowCores) {
-      setReducedOrLowPower(true);
-    }
-
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+
+    const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const size = 272;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
-    ctx.scale(dpr, dpr);
-
-    const cx = size / 2;
-    const cy = size / 2;
-    const globeR = 122;
     const isMobile = window.innerWidth < 768;
-    const count = isMobile ? 14 : 35;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    const palettes: ("gold" | "white" | "pink")[] = ["gold", "gold", "white", "pink"];
-    ballsRef.current = Array.from({ length: count }, (_, i) => {
-      const angle = Math.random() * Math.PI * 2;
-      const dist = Math.random() * (globeR - 22);
-      const speed = 2.4 + Math.random() * 2.2;
-      const dir = Math.random() * Math.PI * 2;
-      return {
-        x: cx + Math.cos(angle) * dist,
-        y: cy + Math.sin(angle) * dist,
-        vx: Math.cos(dir) * speed,
-        vy: Math.sin(dir) * speed,
-        r: isMobile ? 12 : 10.5,
-        num: i + 1,
-        palette: palettes[i % palettes.length],
-      };
-    });
+    const width = isMobile ? 296 : 352;
+    const height = isMobile ? 292 : 344;
 
-    const drawBall = (b: Ball) => {
-      const grad = ctx.createRadialGradient(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.1, b.x, b.y, b.r);
-      if (b.palette === "gold") {
-        grad.addColorStop(0, "#FFFDF0");
-        grad.addColorStop(0.35, "#FFD700");
-        grad.addColorStop(1, "#FFB300");
-      } else if (b.palette === "white") {
-        grad.addColorStop(0, "#FFFFFF");
-        grad.addColorStop(0.65, "#FFF5D6");
-        grad.addColorStop(1, "#FDE047");
-      } else {
-        grad.addColorStop(0, "#FFF0F7");
-        grad.addColorStop(0.45, "#F472B6");
-        grad.addColorStop(1, "#DB2777");
-      }
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fillStyle = grad;
-      ctx.fill();
+    // Enlarged globe (~20% bigger) with minimal empty space above & below
+    const globeR = isMobile ? 112 : 134;
+    const cx = width / 2;
+    const cy = globeR + 14;
+    const ballRadius = isMobile ? 12.5 : 14.5;
+    const ballCount = isMobile ? 14 : 30;
 
-      ctx.fillStyle = "#080D1C";
-      ctx.font = "bold 8px monospace";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(String(b.num).padStart(2, "0"), b.x, b.y + 0.5);
-    };
-
-    if (mq.matches || lowCores) {
-      ctx.clearRect(0, 0, size, size);
-      for (const b of ballsRef.current) drawBall(b);
+    // Static fallback for prefers-reduced-motion
+    if (reducedMotion) {
+      ctx.clearRect(0, 0, width, height);
+      drawMachineScene(ctx, width, height, cx, cy, globeR, 0, false, () => {
+        for (let i = 0; i < ballCount; i++) {
+          const angle = (i / ballCount) * Math.PI * 2;
+          const dist = (globeR - ballRadius - 10) * (0.28 + ((i * 37) % 65) / 100);
+          const bx = cx + Math.cos(angle) * dist;
+          const by = cy + Math.sin(angle) * dist;
+          const p = BALL_PALETTE[i % BALL_PALETTE.length];
+          drawBall(ctx, bx, by, ballRadius, (i * 0.4) % 1, { num: i + 1, ...p });
+        }
+      });
       return;
     }
 
-    let animId = 0;
-    const render = (now: number) => {
-      animId = requestAnimationFrame(render);
-      const balls = ballsRef.current;
-      const isBoosted = now < boostUntilRef.current;
+    // Matter.js setup
+    const engine = Matter.Engine.create({
+      gravity: { x: 0, y: 0.65, scale: 0.001 },
+      positionIterations: 8,
+      velocityIterations: 6,
+    });
 
-      ctx.clearRect(0, 0, size, size);
+    // Build circular boundary from 40 static segments
+    const wallSegments = 40;
+    const wallThickness = 26;
+    const wallBodies: Matter.Body[] = [];
+    const segLen =
+      2 * (globeR + wallThickness / 2) * Math.tan(Math.PI / wallSegments) + 4;
 
-      for (let i = 0; i < balls.length; i++) {
-        const b = balls[i];
+    for (let i = 0; i < wallSegments; i++) {
+      const theta = (i / wallSegments) * Math.PI * 2;
+      const wx = cx + Math.cos(theta) * (globeR + wallThickness / 2 - 1);
+      const wy = cy + Math.sin(theta) * (globeR + wallThickness / 2 - 1);
+      const seg = Matter.Bodies.rectangle(wx, wy, wallThickness, segLen, {
+        isStatic: true,
+        angle: theta,
+        restitution: 0.72,
+        friction: 0.02,
+        frictionStatic: 0.01,
+      });
+      wallBodies.push(seg);
+    }
+    Matter.Composite.add(engine.world, wallBodies);
 
-        // Continuous full-height air-blower swirl (balls never settle at the bottom)
-        const dxCenter = b.x - cx;
-        const dyCenter = b.y - cy;
-        // Tangential swirl + upward jet in center column
-        b.vx += (-dyCenter * 0.0022) + (Math.random() - 0.5) * (isBoosted ? 0.9 : 0.25);
-        b.vy += (dxCenter * 0.0022) + 0.035;
-
-        // Strong upward jet from bottom half so balls constantly rise to the top
-        if (b.y > cy - 10) {
-          b.vy -= isBoosted ? 0.55 : 0.28;
-        }
-
-        // Maintain lively minimum circulation speed
-        const spd = Math.hypot(b.vx, b.vy);
-        const minSpd = isBoosted ? 4.2 : 2.1;
-        const maxSpd = isBoosted ? 7.8 : 4.8;
-        if (spd < minSpd && spd > 0.01) {
-          b.vx = (b.vx / spd) * minSpd;
-          b.vy = (b.vy / spd) * minSpd;
-        } else if (spd > maxSpd) {
-          b.vx = (b.vx / spd) * maxSpd;
-          b.vy = (b.vy / spd) * maxSpd;
-        }
-
-        b.x += b.vx;
-        b.y += b.vy;
-
-        // Circular globe boundary
-        const dx = b.x - cx;
-        const dy = b.y - cy;
-        const dist = Math.hypot(dx, dy);
-        const maxDist = globeR - b.r - 2;
-        if (dist > maxDist && dist > 0) {
-          const nx = dx / dist;
-          const ny = dy / dist;
-          b.x = cx + nx * maxDist;
-          b.y = cy + ny * maxDist;
-          const dot = b.vx * nx + b.vy * ny;
-          b.vx = (b.vx - 2 * dot * nx) * 0.92;
-          b.vy = (b.vy - 2 * dot * ny) * 0.92;
-        }
-      }
-
-      // Elastic ball-to-ball collisions
-      for (let i = 0; i < balls.length; i++) {
-        for (let j = i + 1; j < balls.length; j++) {
-          const a = balls[i];
-          const b = balls[j];
-          const dx = b.x - a.x;
-          const dy = b.y - a.y;
-          const dist = Math.hypot(dx, dy);
-          const minDist = a.r + b.r;
-          if (dist < minDist && dist > 0.01) {
-            const nx = dx / dist;
-            const ny = dy / dist;
-            const overlap = (minDist - dist) * 0.5;
-            a.x -= nx * overlap;
-            a.y -= ny * overlap;
-            b.x += nx * overlap;
-            b.y += ny * overlap;
-
-            const dvx = a.vx - b.vx;
-            const dvy = a.vy - b.vy;
-            const imp = dvx * nx + dvy * ny;
-            if (imp > 0) {
-              a.vx -= imp * nx * 0.92;
-              a.vy -= imp * ny * 0.92;
-              b.vx += imp * nx * 0.92;
-              b.vy += imp * ny * 0.92;
-            }
-          }
-        }
-      }
-
-      for (const b of balls) drawBall(b);
+    // Create balls distributed across the interior
+    const balls: { body: Matter.Body; meta: BallMeta }[] = [];
+    const createBall = (num: number, x: number, y: number) => {
+      const palette = BALL_PALETTE[(num - 1) % BALL_PALETTE.length];
+      const body = Matter.Bodies.circle(x, y, ballRadius, {
+        restitution: 0.75,
+        friction: 0.015,
+        frictionAir: 0.006,
+        density: 0.002,
+      });
+      Matter.Body.setVelocity(body, {
+        x: (Math.random() - 0.5) * 4,
+        y: (Math.random() - 0.5) * 4,
+      });
+      Matter.Body.setAngularVelocity(body, (Math.random() - 0.5) * 0.14);
+      Matter.Composite.add(engine.world, body);
+      balls.push({ body, meta: { num, ...palette } });
     };
 
-    animId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(animId);
-  }, []);
+    for (let i = 0; i < ballCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * (globeR - ballRadius - 14);
+      createBall(i + 1, cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    }
+
+    // Animation & draw state
+    let isVisible = true;
+    let isTabVisible = document.visibilityState === 'visible';
+    let rafId = 0;
+    let lastTime = performance.now();
+    let accumulator = 0;
+    const fixedStep = 1000 / 60;
+
+    let simTime = 0;
+    let lastDrawCycle = 0;
+    let couponIndex = 0;
+    let drawnBallAnim: {
+      meta: BallMeta;
+      startTime: number;
+    } | null = null;
+    let ticketTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+      },
+      { threshold: 0.08 }
+    );
+    observer.observe(container);
+
+    const onVisibility = () => {
+      isTabVisible = document.visibilityState === 'visible';
+      lastTime = performance.now();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    const applyAirBlower = (nowMs: number, cyclePos: number) => {
+      const isDrawSurge = cyclePos >= 6.0 && cyclePos < 8.0;
+      const isTapSurge = nowMs < surgeUntilRef.current;
+      const pulse = 0.88 + 0.24 * Math.sin(simTime * 1.6);
+      const surgeMult = isDrawSurge || isTapSurge ? 1.85 : 1.0;
+      const power = pulse * surgeMult;
+
+      for (const { body } of balls) {
+        const dx = body.position.x - cx;
+        const dy = body.position.y - cy;
+
+        // Keep balls strictly inside globe radius as a safety guard
+        const dist = Math.hypot(dx, dy);
+        const maxDist = globeR - ballRadius - 2;
+        if (dist > maxDist) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          Matter.Body.setPosition(body, {
+            x: cx + nx * maxDist,
+            y: cy + ny * maxDist,
+          });
+        }
+
+        // Bottom funnel: steer balls from outer bottom toward central air nozzle
+        if (dy > globeR * 0.05) {
+          Matter.Body.applyForce(body, body.position, {
+            x: -dx * 0.000032 * power,
+            y: -0.00018 * power,
+          });
+        }
+
+        // Anti-pile boost: keep balls in bottom 35% continuously lifted into air stream
+        if (dy > globeR * 0.35) {
+          Matter.Body.applyForce(body, body.position, {
+            x: -dx * 0.000024 + (Math.random() - 0.5) * 0.00016,
+            y: -0.00058 * power,
+          });
+        }
+
+        // Central vertical air column: shoot balls up the middle with turbulence
+        if (Math.abs(dx) < globeR * 0.55 && dy > -globeR * 0.85) {
+          const centerStrength = 1 - Math.abs(dx) / (globeR * 0.6);
+          Matter.Body.applyForce(body, body.position, {
+            x: (Math.random() - 0.5) * 0.0003 * power,
+            y: -0.00115 * centerStrength * power,
+          });
+        }
+
+        // Top scatter: push outward near the top so balls rain down the sides
+        if (dy < -globeR * 0.35) {
+          const pushDir = dx >= 0 ? 1 : -1;
+          Matter.Body.applyForce(body, body.position, {
+            x: pushDir * 0.00016 * power,
+            y: 0.00004,
+          });
+        }
+
+        // Cap maximum velocity for smooth 60fps collisions
+        const speed = Math.hypot(body.velocity.x, body.velocity.y);
+        if (speed > 11) {
+          const scale = 11 / speed;
+          Matter.Body.setVelocity(body, {
+            x: body.velocity.x * scale,
+            y: body.velocity.y * scale,
+          });
+        }
+      }
+    };
+
+    const triggerDrawMoment = (nowMs: number) => {
+      if (balls.length === 0) return;
+      const picked = balls[Math.floor(Math.random() * balls.length)];
+      drawnBallAnim = {
+        meta: picked.meta,
+        startTime: nowMs,
+      };
+
+      const coupon = SAMPLE_COUPONS[couponIndex % SAMPLE_COUPONS.length];
+      couponIndex++;
+      setDrawnCoupon(coupon);
+
+      if (ticketTimer) clearTimeout(ticketTimer);
+      ticketTimer = setTimeout(() => {
+        setDrawnCoupon(null);
+      }, 3000);
+
+      // Small golden confetti burst from the machine area
+      try {
+        const rect = canvas.getBoundingClientRect();
+        confetti({
+          particleCount: isMobile ? 18 : 28,
+          spread: 55,
+          startVelocity: 24,
+          ticks: 90,
+          scalar: 0.85,
+          origin: {
+            x: (rect.left + rect.width * 0.62) / window.innerWidth,
+            y: (rect.top + rect.height * 0.78) / window.innerHeight,
+          },
+          colors: ['#FFD700', '#FFF3B0', '#FF3D9A', '#2F6BFF'],
+          disableForReducedMotion: true,
+        });
+      } catch {
+        // Ignore confetti errors if window isn't focused
+      }
+    };
+
+    const renderFrame = (nowMs: number) => {
+      rafId = requestAnimationFrame(renderFrame);
+
+      if (!isVisible || !isTabVisible) {
+        lastTime = nowMs;
+        return;
+      }
+
+      const dt = Math.min(nowMs - lastTime, 50);
+      lastTime = nowMs;
+      accumulator += dt;
+
+      // Spawn a new ball if a real player just registered
+      if (pendingDropRef.current > 0) {
+        pendingDropRef.current--;
+        createBall(
+          balls.length + 1,
+          cx + (Math.random() - 0.5) * 20,
+          cy - globeR + ballRadius + 10
+        );
+      }
+
+      while (accumulator >= fixedStep) {
+        simTime += fixedStep / 1000;
+        const cyclePos = simTime % 8.0;
+        applyAirBlower(nowMs, cyclePos);
+        Matter.Engine.update(engine, fixedStep);
+        accumulator -= fixedStep;
+      }
+
+      // Trigger draw every 8 seconds
+      const currentCycle = Math.floor(simTime / 8.0);
+      if (currentCycle > lastDrawCycle) {
+        lastDrawCycle = currentCycle;
+        triggerDrawMoment(nowMs);
+      }
+
+      const cyclePos = simTime % 8.0;
+      const surgingNow =
+        (cyclePos >= 6.0 && cyclePos < 8.0) || nowMs < surgeUntilRef.current;
+
+      ctx.clearRect(0, 0, width, height);
+
+      drawMachineScene(
+        ctx,
+        width,
+        height,
+        cx,
+        cy,
+        globeR,
+        simTime,
+        surgingNow,
+        () => {
+          for (const { body, meta } of balls) {
+            drawBall(
+              ctx,
+              body.position.x,
+              body.position.y,
+              ballRadius,
+              body.angle,
+              meta
+            );
+          }
+        },
+        drawnBallAnim,
+        nowMs,
+        ballRadius
+      );
+    };
+
+    rafId = requestAnimationFrame(renderFrame);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      if (ticketTimer) clearTimeout(ticketTimer);
+      observer.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+      Matter.Composite.clear(engine.world, false);
+      Matter.Engine.clear(engine);
+    };
+  }, [reducedMotion]);
 
   return (
     <div
-      onMouseEnter={triggerShake}
-      onClick={triggerShake}
-      className="relative mx-auto flex flex-col items-center cursor-pointer select-none"
-      title="Tap or hover to spin the balls!"
+      ref={containerRef}
+      className="relative w-full flex flex-col items-center justify-center px-2 pt-1 pb-1 select-none"
     >
-      {/* Brighter Golden Halo Behind Globe */}
-      <div
-        className="pointer-events-none absolute top-2 h-72 w-72 rounded-full blur-2xl opacity-75"
-        style={{
-          background:
-            "radial-gradient(circle, rgba(255,215,0,0.72) 0%, rgba(255,179,0,0.3) 50%, transparent 75%)",
-        }}
-      />
-
-      {/* Orbiting Sparkles */}
-      {!reducedOrLowPower && (
-        <motion.div
-          animate={{ rotate: 360 }}
-          transition={{ duration: 14, repeat: Infinity, ease: "linear" }}
-          className="pointer-events-none absolute top-1 h-[282px] w-[282px]"
-        >
-          <Sparkles className="absolute -top-2 left-1/2 h-4 w-4 text-yellow-200 drop-shadow-[0_0_8px_#FFD700]" />
-          <Sparkles className="absolute bottom-4 left-3 h-3.5 w-3.5 text-pink-300" />
-          <Sparkles className="absolute top-1/2 -right-2 h-4 w-4 text-white" />
-        </motion.div>
-      )}
-
-      {/* Floating Glass Globe */}
+      {/* Interactive Canvas */}
       <motion.div
-        animate={reducedOrLowPower ? {} : { y: [0, -8, 0] }}
-        transition={{ duration: 3.6, repeat: Infinity, ease: "easeInOut" }}
-        className="relative flex flex-col items-center"
+        onClick={triggerShake}
+        onMouseEnter={triggerShake}
+        animate={
+          isSurging && !reducedMotion
+            ? { x: [0, -3, 3, -2, 2, 0], rotate: [0, -1, 1, -0.5, 0.5, 0] }
+            : { x: 0, rotate: 0 }
+        }
+        transition={{ duration: 0.45 }}
+        className="relative cursor-pointer flex items-center justify-center"
+        title="Tap or hover to boost the air blower!"
       >
-        <div className="relative h-[272px] w-[272px] rounded-full border-2 border-yellow-200/90 bg-gradient-to-br from-white/25 via-[#16224a]/35 to-[#080D1C]/75 shadow-[inset_0_0_42px_rgba(255,215,0,0.45),0_0_52px_rgba(255,215,0,0.42)] overflow-hidden backdrop-blur-sm">
-          <canvas ref={canvasRef} className="h-[272px] w-[272px]" />
-
-          {/* Stronger Glass Reflection Highlights */}
-          <div className="pointer-events-none absolute top-3 left-6 h-24 w-44 -rotate-12 rounded-full bg-gradient-to-b from-white/50 via-white/15 to-transparent blur-[1px]" />
-          <div className="pointer-events-none absolute top-8 left-10 h-6 w-14 -rotate-12 rounded-full bg-white/60 blur-[1px]" />
-          <div className="pointer-events-none absolute bottom-4 right-8 h-7 w-24 rotate-12 rounded-full bg-white/20 blur-[2px]" />
-        </div>
-
-        {/* Gold Metallic Base & Bottom Chute */}
-        <div className="relative -mt-3 flex flex-col items-center z-10">
-          <div className="h-5 w-36 rounded-t-xl bg-gradient-to-r from-[#FFB300] via-[#FFF6C2] to-[#FFB300] border border-yellow-200/90 shadow-md" />
-          <div className="h-6 w-52 rounded-2xl bg-gradient-to-r from-[#E09F00] via-[#FFD700] to-[#E09F00] border border-yellow-100/90 shadow-[0_12px_30px_rgba(255,215,0,0.5)] flex items-center justify-center">
-            <div className="h-3 w-14 rounded-full bg-[#080D1C] border border-yellow-300/75" />
-          </div>
-        </div>
+        <canvas
+          ref={canvasRef}
+          className="block max-w-full h-auto"
+          aria-label="Interactive Lucky Draw Ball Machine"
+        />
       </motion.div>
 
-      {/* Popped Sample Coupon Ticket */}
-      <AnimatePresence>
-        {poppedCoupon && (
-          <motion.div
-            initial={{ opacity: 0, y: -18, scale: 0.75 }}
-            animate={{ opacity: 1, y: 6, scale: 1 }}
-            exit={{ opacity: 0, y: 18, scale: 0.85 }}
-            transition={{ duration: 0.45 }}
-            className="mt-2 inline-flex items-center gap-2 rounded-xl border border-yellow-200 bg-gradient-to-r from-[#FFD700] to-[#FFB300] px-4 py-2 text-[#080D1C] shadow-[0_0_28px_rgba(255,215,0,0.8)]"
-          >
-            <Ticket className="h-4 w-4" />
-            <span className="font-mono text-xs font-extrabold tracking-wider">{poppedCoupon}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Dedicated non-overlapping slot below machine for Drawn Coupon Ticket */}
+      <div className="relative w-full max-w-[290px] h-12 mt-1 flex items-center justify-center">
+        <AnimatePresence mode="wait">
+          {drawnCoupon ? (
+            <motion.div
+              key={drawnCoupon}
+              initial={{ opacity: 0, y: 12, scale: 0.92 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.95 }}
+              transition={{ duration: 0.35, ease: 'easeOut' }}
+              className="w-full rounded-xl bg-gradient-to-r from-[#FFE55C] via-[#FFD700] to-[#F5B301] text-[#0A0F2C] px-4 py-2.5 shadow-[0_0_24px_rgba(255,215,0,0.55)] border border-white/70 flex items-center justify-between gap-2"
+            >
+              <div className="flex items-center gap-2">
+                <Ticket className="w-4 h-4 text-[#0A0F2C] shrink-0" />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#0A0F2C]/80">
+                  Sample Draw
+                </span>
+              </div>
+              <span className="font-mono font-extrabold text-sm tracking-wider text-[#0A0F2C]">
+                {drawnCoupon}
+              </span>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="idle-hint"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="flex items-center gap-1.5 text-xs text-yellow-200/70 font-medium"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-yellow-400" />
+              <span>Tap globe to spin faster · Live draw simulation</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     </div>
   );
+}
+
+function drawMachineScene(
+  ctx: CanvasRenderingContext2D,
+  _width: number,
+  _height: number,
+  cx: number,
+  cy: number,
+  globeR: number,
+  simTime: number,
+  surging: boolean,
+  drawBallsFn: () => void,
+  drawnBallAnim?: { meta: BallMeta; startTime: number } | null,
+  nowMs = 0,
+  ballRadius = 13
+) {
+  // 1. Warm golden halo behind the globe
+  const haloR = globeR * 1.45;
+  const halo = ctx.createRadialGradient(cx, cy, globeR * 0.45, cx, cy, haloR);
+  halo.addColorStop(
+    0,
+    surging ? 'rgba(255, 215, 0, 0.34)' : 'rgba(255, 215, 0, 0.22)'
+  );
+  halo.addColorStop(0.55, 'rgba(245, 179, 1, 0.09)');
+  halo.addColorStop(1, 'rgba(245, 179, 1, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Orbiting sparkles around the globe
+  const sparkleCount = 6;
+  for (let i = 0; i < sparkleCount; i++) {
+    const a = simTime * 0.55 + (i * Math.PI * 2) / sparkleCount;
+    const dist = globeR + 14 + Math.sin(simTime * 2 + i) * 4;
+    const sx = cx + Math.cos(a) * dist;
+    const sy = cy + Math.sin(a) * dist;
+    const alpha = 0.45 + 0.45 * Math.sin(simTime * 3 + i * 1.7);
+    const size = 2.2 + (i % 2);
+
+    ctx.save();
+    ctx.fillStyle =
+      i % 2 === 0
+        ? `rgba(255, 230, 120, ${alpha})`
+        : `rgba(255, 255, 255, ${alpha})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 3. Almost-transparent interior tint of the glass globe (NOT grey)
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, globeR, 0, Math.PI * 2);
+  ctx.clip();
+
+  const glassTint = ctx.createRadialGradient(
+    cx - globeR * 0.3,
+    cy - globeR * 0.3,
+    globeR * 0.1,
+    cx,
+    cy,
+    globeR
+  );
+  glassTint.addColorStop(0, 'rgba(210, 235, 255, 0.08)');
+  glassTint.addColorStop(0.65, 'rgba(255, 230, 150, 0.04)');
+  glassTint.addColorStop(1, 'rgba(15, 30, 75, 0.14)');
+  ctx.fillStyle = glassTint;
+  ctx.fillRect(cx - globeR, cy - globeR, globeR * 2, globeR * 2);
+
+  // Subtle upward air blower stream lines at bottom center
+  ctx.strokeStyle = surging
+    ? 'rgba(255, 235, 150, 0.32)'
+    : 'rgba(255, 235, 150, 0.14)';
+  ctx.lineWidth = 1.5;
+  for (let i = -1; i <= 1; i++) {
+    const offset = ((simTime * (surging ? 180 : 95) + i * 25) % 70);
+    const sx = cx + i * 14;
+    const sy = cy + globeR - 10 - offset;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx, sy - 18);
+    ctx.stroke();
+  }
+
+  // 4. Physics balls inside the clipped globe
+  drawBallsFn();
+
+  // Faint inner rim glow
+  const innerRim = ctx.createRadialGradient(
+    cx,
+    cy,
+    globeR * 0.82,
+    cx,
+    cy,
+    globeR
+  );
+  innerRim.addColorStop(0, 'rgba(255, 215, 0, 0)');
+  innerRim.addColorStop(1, 'rgba(255, 225, 130, 0.16)');
+  ctx.fillStyle = innerRim;
+  ctx.fillRect(cx - globeR, cy - globeR, globeR * 2, globeR * 2);
+
+  ctx.restore();
+
+  // 5. Two soft white curved glass highlights on the upper left
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, globeR - 11, Math.PI * 1.12, Math.PI * 1.38);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, globeR - 19, Math.PI * 1.16, Math.PI * 1.32);
+  ctx.stroke();
+  ctx.restore();
+
+  // 6. Crisp thin bright gold rim around the globe
+  ctx.save();
+  const rimGrad = ctx.createLinearGradient(
+    cx - globeR,
+    cy - globeR,
+    cx + globeR,
+    cy + globeR
+  );
+  rimGrad.addColorStop(0, '#FFF3B0');
+  rimGrad.addColorStop(0.5, '#FFD700');
+  rimGrad.addColorStop(1, '#D49B00');
+  ctx.strokeStyle = rimGrad;
+  ctx.lineWidth = 2.6;
+  ctx.shadowColor = 'rgba(255, 215, 0, 0.55)';
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.arc(cx, cy, globeR, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // 7. Top gold cap / opening ring
+  const capW = 34;
+  const capH = 10;
+  const capGrad = ctx.createLinearGradient(cx - capW / 2, 0, cx + capW / 2, 0);
+  capGrad.addColorStop(0, '#9E7004');
+  capGrad.addColorStop(0.35, '#FFE875');
+  capGrad.addColorStop(0.65, '#FFD700');
+  capGrad.addColorStop(1, '#8A6008');
+  ctx.fillStyle = capGrad;
+  drawRoundedRect(ctx, cx - capW / 2, cy - globeR - 5, capW, capH, 4);
+  ctx.fill();
+
+  // 8. Polished gold collar & base below the globe
+  const collarY = cy + globeR - 6;
+  const collarW = globeR * 0.72;
+  const collarH = 14;
+  const baseW = globeR * 1.12;
+  const baseH = 38;
+  const baseY = collarY + collarH - 2;
+
+  const goldGrad = ctx.createLinearGradient(
+    cx - baseW / 2,
+    0,
+    cx + baseW / 2,
+    0
+  );
+  goldGrad.addColorStop(0, '#8A6008');
+  goldGrad.addColorStop(0.22, '#FFD700');
+  goldGrad.addColorStop(0.48, '#FFF2A6');
+  goldGrad.addColorStop(0.75, '#F5B301');
+  goldGrad.addColorStop(1, '#785204');
+
+  // Collar
+  ctx.fillStyle = goldGrad;
+  drawRoundedRect(ctx, cx - collarW / 2, collarY, collarW, collarH, 5);
+  ctx.fill();
+
+  // Air nozzle opening at center of collar
+  ctx.fillStyle = '#141B3A';
+  drawRoundedRect(ctx, cx - 14, collarY + 2, 28, 7, 3);
+  ctx.fill();
+
+  // Main pedestal base
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 6;
+  ctx.fillStyle = goldGrad;
+  drawRoundedRect(ctx, cx - baseW / 2, baseY, baseW, baseH, 10);
+  ctx.fill();
+  ctx.restore();
+
+  // Subtle dark trim line on base
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.lineWidth = 1;
+  drawRoundedRect(ctx, cx - baseW / 2 + 1, baseY + 1, baseW - 2, baseH - 2, 9);
+  ctx.stroke();
+
+  // Small indicator LEDs on base
+  ctx.fillStyle = surging ? '#22C55E' : '#FACC15';
+  ctx.beginPath();
+  ctx.arc(cx - 18, baseY + baseH / 2, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#FF3D9A';
+  ctx.beginPath();
+  ctx.arc(cx - 6, baseY + baseH / 2, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 9. Clean gold chute & small tray built into the right side of the base
+  const chuteStartX = cx + collarW * 0.32;
+  const chuteStartY = collarY + 10;
+  const trayX = cx + baseW * 0.46;
+  const trayY = baseY + baseH - 4;
+
+  // Chute tube
+  ctx.save();
+  ctx.strokeStyle = '#FFD700';
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(chuteStartX, chuteStartY);
+  ctx.quadraticCurveTo(trayX + 4, chuteStartY + 14, trayX, trayY - 6);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#1E2752';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(chuteStartX, chuteStartY);
+  ctx.quadraticCurveTo(trayX + 4, chuteStartY + 14, trayX, trayY - 6);
+  ctx.stroke();
+  ctx.restore();
+
+  // Small gold tray
+  ctx.fillStyle = goldGrad;
+  drawRoundedRect(ctx, trayX - 18, trayY - 6, 36, 10, 4);
+  ctx.fill();
+
+  // 10. Drawn ball rolling down the chute into the tray
+  if (drawnBallAnim) {
+    const elapsed = (nowMs - drawnBallAnim.startTime) / 1000;
+    if (elapsed >= 0 && elapsed <= 3.0) {
+      let bx = cx;
+      let by = cy - globeR;
+      if (elapsed < 0.35) {
+        // Rise out of top opening
+        const t = elapsed / 0.35;
+        bx = cx + t * (chuteStartX - cx) * 0.4;
+        by = cy - globeR + 8 - Math.sin(t * Math.PI) * 14;
+      } else if (elapsed < 0.95) {
+        // Roll down the gold chute into tray
+        const t = (elapsed - 0.35) / 0.6;
+        bx = chuteStartX + (trayX - chuteStartX) * t;
+        by = chuteStartY + (trayY - 14 - chuteStartY) * (t * t);
+      } else {
+        // Rest in tray
+        bx = trayX;
+        by = trayY - 14;
+      }
+      drawBall(ctx, bx, by, ballRadius * 0.95, elapsed * 5, drawnBallAnim.meta);
+    }
+  }
 }

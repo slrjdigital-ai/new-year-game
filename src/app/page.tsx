@@ -25,6 +25,8 @@ import { Footer } from "@/components/Footer";
 import { FireworksCanvas } from "@/components/FireworksCanvas";
 import { CountdownTimer } from "@/components/CountdownTimer";
 import { CouponTicket } from "@/components/CouponTicket";
+import { WhatsAppUnlockStep } from "@/components/WhatsAppUnlockStep";
+import { WinnersRevealStage } from "@/components/WinnersRevealStage";
 
 const LuckyDrawBallMachine = dynamic(
   () => import("@/components/LuckyDrawBallMachine").then((m) => m.LuckyDrawBallMachine),
@@ -97,6 +99,15 @@ export default function HomePage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shakeKey, setShakeKey] = useState(0);
+  const [pendingUnlock, setPendingUnlock] = useState<{
+    playerId: string;
+    fullName: string;
+    city: string;
+    campaignName: string;
+    drawDate: string;
+    shareCount: number;
+    shareTarget: number;
+  } | null>(null);
   const [ticket, setTicket] = useState<{
     couponNumber: string;
     fullName: string;
@@ -106,8 +117,18 @@ export default function HomePage() {
     emailSent: boolean;
   } | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [timeEnded, setTimeEnded] = useState(false);
+  const [previewDrawMode, setPreviewDrawMode] = useState(false);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const pMode = params.get("preview");
+    if (pMode === "expired") setTimeEnded(true);
+    if (pMode === "draw") {
+      setTimeEnded(true);
+      setPreviewDrawMode(true);
+    }
+
     setCaptcha({
       a: Math.floor(Math.random() * 8) + 2,
       b: Math.floor(Math.random() * 8) + 1,
@@ -118,8 +139,36 @@ export default function HomePage() {
       .then((d) => {
         setCampaign(d.campaign);
         setTotalCoupons(d.totalCoupons || 0);
+        if (d.campaign?.drawDate && Date.now() >= new Date(d.campaign.drawDate).getTime()) {
+          setTimeEnded(true);
+        }
       })
       .finally(() => setLoadingCampaign(false));
+
+    try {
+      const savedId = sessionStorage.getItem("slrj_pending_player_id");
+      if (savedId) {
+        fetch(`/api/coupon/share?playerId=${encodeURIComponent(savedId)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((s) => {
+            if (!s) return;
+            if (s.isUnlocked && s.couponNumber) {
+              setTicket({
+                couponNumber: s.couponNumber,
+                fullName: s.fullName,
+                city: s.city,
+                drawDate: s.drawDate,
+                campaignName: s.campaignName,
+                emailSent: true,
+              });
+            } else {
+              setPendingUnlock(s);
+            }
+          });
+      }
+    } catch {
+      // ignore
+    }
   }, []);
 
   const filledSteps = [
@@ -170,7 +219,12 @@ export default function HomePage() {
         setSubmitting(false);
         return;
       }
-      setTicket(json);
+      try {
+        sessionStorage.setItem("slrj_pending_player_id", json.playerId);
+      } catch {
+        // ignore
+      }
+      setPendingUnlock(json);
       setTotalCoupons((c) => c + 1);
     } catch {
       setError("Network error. Please try again.");
@@ -180,156 +234,141 @@ export default function HomePage() {
     }
   };
 
-  const formattedDrawDate = campaign?.drawDate
-    ? new Intl.DateTimeFormat("en-IN", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-        hour12: true,
-        timeZone: "Asia/Kolkata",
-      }).format(new Date(campaign.drawDate)) + " IST"
-    : "1 January 2027, 12:00 AM IST";
+  const formattedDrawDate = (() => {
+    const dt = campaign?.drawDate ? new Date(campaign.drawDate) : new Date("2026-12-31T18:30:00.000Z");
+    const datePart = new Intl.DateTimeFormat("en-IN", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "Asia/Kolkata",
+    }).format(dt);
+    const timePart = new Intl.DateTimeFormat("en-IN", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+      timeZone: "Asia/Kolkata",
+    })
+      .format(dt)
+      .toUpperCase();
+    return `${datePart} at ${timePart} IST`;
+  })();
 
   const inputClass =
-    "w-full rounded-xl border border-yellow-400/20 bg-[#070b22]/85 px-4 py-3 text-sm text-white placeholder-slate-500 focus:border-yellow-400 focus:ring-2 focus:ring-yellow-400/20 focus:outline-none transition";
+    "w-full rounded-xl border border-yellow-400/20 bg-[#070b22]/85 px-4 py-3 text-base sm:text-sm text-white placeholder-slate-500 focus:border-yellow-400 focus:ring-2 focus:ring-yellow-400/20 focus:outline-none transition";
+
+  // Live check so as soon as countdown hits 0, page switches to Winners Reveal Stage
+  useEffect(() => {
+    if (!campaign?.drawDate || timeEnded) return;
+    const target = new Date(campaign.drawDate).getTime();
+    const id = setInterval(() => {
+      if (Date.now() >= target) setTimeEnded(true);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [campaign?.drawDate, timeEnded]);
 
   return (
     <div className="relative min-h-screen flex flex-col">
       <FireworksCanvas />
       <Navbar />
 
+      {timeEnded ? (
+        <main className="relative z-10 flex-1 flex items-center justify-center py-8">
+          <WinnersRevealStage forcePreviewDraw={previewDrawMode} />
+        </main>
+      ) : (
       <main className="relative z-10 flex-1">
         {/* HERO SECTION */}
-        <section className="mx-auto max-w-6xl px-4 pt-6 pb-10 sm:px-6 sm:pt-12">
-          <div className="grid gap-8 lg:grid-cols-[1.2fr_0.9fr] items-stretch">
-            {/* Left Column */}
-            <div className="flex flex-col justify-center text-center lg:text-left">
-              <div>
-                <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="inline-flex items-center gap-2 rounded-full border border-yellow-400/35 bg-purple-500/10 px-4 py-1.5 text-xs font-mono text-yellow-200 mb-4 backdrop-blur-md"
-                >
-                  <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
-                  NEW YEAR 2027 CELEBRATION • SLRJ DIGITAL
-                </motion.div>
-
-                {/* Clean 2-Line Headline */}
-                <h1 className="font-[family-name:var(--font-playfair)] font-extrabold tracking-tight">
-                  <span className="block text-3xl sm:text-4xl lg:text-5xl text-white leading-tight">
-                    {HEADLINE_LINE_1}
-                  </span>
-                  <span className="block text-5xl sm:text-6xl lg:text-7xl text-gold-shimmer leading-none mt-1">
-                    2027
-                  </span>
-                </h1>
-
-                <motion.p
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={{ delay: 0.35 }}
-                  className="mt-4 text-sm sm:text-base text-slate-300 max-w-xl mx-auto lg:mx-0"
-                >
-                  {campaign?.tagline ||
-                    "Celebrate 2027 with SLRJ Digital — Win Custom Websites, UI/UX Redesigns & AI Growth Solutions."}
-                </motion.p>
-
-                {/* Countdown + Live Draw Date IST */}
-                <div className="mt-6">
-                  {loadingCampaign ? (
-                    <div className="grid grid-cols-4 gap-3 max-w-md mx-auto lg:mx-0">
-                      {[0, 1, 2, 3].map((i) => (
-                        <div key={i} className="h-20 rounded-2xl bg-white/5 animate-pulse" />
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="lg:max-w-md">
-                      <CountdownTimer targetDate={campaign?.drawDate || "2027-01-01T18:00:00.000Z"} />
-                    </div>
-                  )}
-                  <p className="mt-2.5 font-mono text-xs text-yellow-200/90">
-                    Live draw on {formattedDrawDate}
-                  </p>
-                </div>
-
-                {/* Primary & Secondary CTAs */}
-                <div className="mt-6 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5">
-                  <a
-                    href="#register"
-                    onClick={handleHeroRegisterClick}
-                    className="btn-gold-shine inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-8 py-4 text-xs font-bold uppercase tracking-widest"
-                  >
-                    Register Now — Free
-                    <ArrowDown className="h-4 w-4" />
-                  </a>
-                  <Link
-                    href="/check-coupon"
-                    className="btn-glass inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-7 py-4 text-xs font-bold uppercase tracking-wider"
-                  >
-                    <Ticket className="h-4 w-4 text-yellow-300" />
-                    My Coupon
-                  </Link>
-                </div>
-
-                {/* Three Trust Badges */}
-                <div className="mt-5 flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2 text-xs text-slate-300">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
-                    Free to enter
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <UserCheck className="h-3.5 w-3.5 text-yellow-300" />
-                    One entry per person
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Trophy className="h-3.5 w-3.5 text-yellow-300" />
-                    3 winners drawn live
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Right Column: Lucky Draw Ball Machine */}
+        <section className="mx-auto max-w-4xl min-h-[calc(100svh-84px)] flex flex-col justify-center items-center text-center px-4 py-8 sm:px-6">
+          <div className="w-full flex flex-col items-center">
             <motion.div
-              initial={{ opacity: 0, scale: 0.92 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.7, delay: 0.15 }}
-              className="glass-luxury rounded-3xl p-6 text-center relative overflow-hidden flex flex-col justify-between"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="inline-flex items-center gap-2 rounded-full border border-yellow-400/35 bg-purple-500/10 px-3.5 py-1 text-[11px] font-mono text-yellow-200 mb-3 backdrop-blur-md"
             >
-              <div className="absolute -top-12 -right-12 h-36 w-36 rounded-full bg-purple-500/20 blur-3xl pointer-events-none" />
-              <div className="absolute -bottom-12 -left-12 h-36 w-36 rounded-full bg-blue-500/20 blur-3xl pointer-events-none" />
+              <Sparkles className="h-3 w-3 text-yellow-300" />
+              NEW YEAR 2027 CELEBRATION • SLRJ DIGITAL
+            </motion.div>
 
-              <div className="flex-1 flex items-center justify-center py-2">
-                <LuckyDrawBallMachine playerCount={totalCoupons} />
-              </div>
+            {/* Tight 2-Line Headline */}
+            <h1 className="font-[family-name:var(--font-playfair)] font-extrabold tracking-tight">
+              <span className="block text-3xl sm:text-5xl lg:text-6xl text-white leading-[1.05]">
+                {HEADLINE_LINE_1}
+              </span>
+              <span className="block text-5xl sm:text-7xl lg:text-8xl text-gold-shimmer leading-[0.95] -mt-0.5">
+                2027
+              </span>
+            </h1>
 
-              {/* Conditional Plate (>= 50 vs < 50) */}
-              {totalCoupons >= 50 ? (
-                <div className="mt-4 rounded-2xl border border-yellow-300/70 bg-gradient-to-r from-[#FFB300]/20 via-[#FFD700]/30 to-[#FFB300]/20 px-4 py-3 shadow-[0_0_25px_-6px_rgba(255,215,0,0.5)]">
-                  <div className="font-mono text-[11px] uppercase tracking-widest text-yellow-200">
-                    TOTAL PLAYERS REGISTERED
-                  </div>
-                  <div className="mt-0.5 font-[family-name:var(--font-playfair)] text-4xl font-extrabold text-gold-shimmer">
-                    <AnimatedCount target={totalCoupons} />
-                  </div>
+            {/* Slim Single-Line Greeting Pill on Desktop */}
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-4 py-1.5 text-[11px] sm:text-xs text-slate-200 backdrop-blur-sm max-w-full lg:whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-yellow-300 shrink-0 hidden sm:inline" />
+              <span className="leading-snug">
+                <span className="font-semibold text-yellow-300">Advance Happy New Year 2027</span>{" "}
+                from the SLRJ Digital team. Wishing you and your business a prosperous year ahead!
+              </span>
+            </motion.div>
+
+            {/* Countdown + Live Draw Date IST */}
+            <div className="mt-6 w-full max-w-md">
+              {loadingCampaign ? (
+                <div className="grid grid-cols-4 gap-3">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i} className="h-20 rounded-2xl bg-white/5 animate-pulse" />
+                  ))}
                 </div>
               ) : (
-                <div className="mt-4 rounded-2xl border border-yellow-300/60 bg-gradient-to-r from-[#FFB300]/15 via-[#FFD700]/25 to-[#FFB300]/15 px-4 py-3.5 shadow-[0_0_25px_-6px_rgba(255,215,0,0.4)] flex items-center justify-center gap-2.5">
-                  <Clock className="h-4 w-4 text-yellow-300 animate-pulse shrink-0" />
-                  <span className="font-mono text-xs font-bold tracking-wider text-yellow-100">
-                    Registrations open until 31 December
-                  </span>
-                </div>
+                <CountdownTimer targetDate={campaign?.drawDate || "2026-12-31T18:30:00.000Z"} />
               )}
-            </motion.div>
+              <p className="mt-2.5 font-mono text-xs text-yellow-200/90">
+                Live draw on {formattedDrawDate}
+              </p>
+            </div>
+
+            {/* Primary & Secondary CTAs */}
+            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
+              <a
+                href="#register"
+                onClick={handleHeroRegisterClick}
+                className="btn-gold-shine inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-8 py-3.5 text-xs font-bold uppercase tracking-widest"
+              >
+                Register Now — Free
+                <ArrowDown className="h-4 w-4" />
+              </a>
+              <Link
+                href="/check-coupon"
+                className="btn-glass inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-xs font-bold uppercase tracking-wider"
+              >
+                <Ticket className="h-4 w-4 text-yellow-300" />
+                My Coupon
+              </Link>
+            </div>
+
+            {/* Three Trust Badges */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-slate-300">
+              <span className="inline-flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
+                Free to enter
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <UserCheck className="h-3.5 w-3.5 text-yellow-300" />
+                One entry per person
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Trophy className="h-3.5 w-3.5 text-yellow-300" />
+                3 winners drawn live
+              </span>
+            </div>
           </div>
 
           {/* Animated Scroll-Down Mouse Icon */}
-          <div className="mt-10 flex justify-center">
+          <div className="mt-8 flex justify-center">
             <a
-              href="#how-it-works"
+              href="#draw-machine"
               aria-label="Scroll down"
               className="flex flex-col items-center gap-1.5 text-slate-400 hover:text-yellow-300 transition"
             >
@@ -343,6 +382,57 @@ export default function HomePage() {
               <span className="font-mono text-[10px] tracking-widest uppercase">Scroll</span>
             </a>
           </div>
+        </section>
+
+        {/* LUCKY DRAW BALL MACHINE SECTION (Separate Section) */}
+        <section id="draw-machine" className="mx-auto max-w-xl px-4 py-14 sm:px-6">
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="text-center mb-6"
+          >
+            <span className="font-mono text-xs tracking-widest text-yellow-300 uppercase">
+              LIVE DRAW SIMULATION
+            </span>
+            <h2 className="mt-1 font-[family-name:var(--font-playfair)] text-3xl sm:text-4xl font-bold text-white">
+              Lucky Draw Ball Machine
+            </h2>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, scale: 0.94 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.6 }}
+            className="glass-luxury rounded-3xl p-4 sm:p-6 text-center relative overflow-hidden flex flex-col justify-between"
+          >
+            <div className="absolute -top-12 -right-12 h-36 w-36 rounded-full bg-purple-500/20 blur-3xl pointer-events-none" />
+            <div className="absolute -bottom-12 -left-12 h-36 w-36 rounded-full bg-blue-500/20 blur-3xl pointer-events-none" />
+
+            <div className="flex-1 flex items-center justify-center">
+              <LuckyDrawBallMachine playerCount={totalCoupons} />
+            </div>
+
+            {/* Conditional Plate (>= 50 vs < 50) */}
+            {totalCoupons >= 50 ? (
+              <div className="mt-3 rounded-2xl border border-yellow-300/70 bg-gradient-to-r from-[#FFB300]/20 via-[#FFD700]/30 to-[#FFB300]/20 px-4 py-2.5 shadow-[0_0_25px_-6px_rgba(255,215,0,0.5)]">
+                <div className="font-mono text-[11px] uppercase tracking-widest text-yellow-200">
+                  TOTAL PLAYERS REGISTERED
+                </div>
+                <div className="mt-0.5 font-[family-name:var(--font-playfair)] text-3xl font-extrabold text-gold-shimmer">
+                  <AnimatedCount target={totalCoupons} />
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 rounded-2xl border border-yellow-300/60 bg-gradient-to-r from-[#FFB300]/15 via-[#FFD700]/25 to-[#FFB300]/15 px-4 py-3 shadow-[0_0_25px_-6px_rgba(255,215,0,0.4)] flex items-center justify-center gap-2.5">
+                <Clock className="h-4 w-4 text-yellow-300 animate-pulse shrink-0" />
+                <span className="font-mono text-xs font-bold tracking-wider text-yellow-100">
+                  Registrations open until 31 December
+                </span>
+              </div>
+            )}
+          </motion.div>
         </section>
 
         {/* HOW IT WORKS (Animated 3 Steps + Self-Drawing Line) */}
@@ -431,19 +521,19 @@ export default function HomePage() {
             {[
               {
                 rank: "1ST PRIZE — GOLD",
-                prize: campaign?.prizeFirst || "100% Free Custom Business Website + 3 Months Support",
+                prize: campaign?.prizeFirst || "75% Discount on Website Development",
                 glow: "border-yellow-400/70 shadow-[0_0_40px_-10px_rgba(255,215,0,0.45)]",
                 iconColor: "text-yellow-300",
               },
               {
                 rank: "2ND PRIZE — SILVER",
-                prize: campaign?.prizeSecond || "50% OFF Website Development or AI Automation Setup",
+                prize: campaign?.prizeSecond || "50% Discount on Website Development",
                 glow: "border-slate-300/50 shadow-[0_0_35px_-12px_rgba(226,232,240,0.35)]",
                 iconColor: "text-slate-200",
               },
               {
                 rank: "3RD PRIZE — BRONZE",
-                prize: campaign?.prizeThird || "Free UI/UX Audit & High-Converting Landing Page Design",
+                prize: campaign?.prizeThird || "25% Discount on Website Development",
                 glow: "border-amber-500/50 shadow-[0_0_35px_-12px_rgba(245,158,11,0.35)]",
                 iconColor: "text-amber-400",
               },
@@ -490,6 +580,29 @@ export default function HomePage() {
                 drawDate={ticket.drawDate}
               />
             </div>
+          ) : pendingUnlock ? (
+            <WhatsAppUnlockStep
+              playerId={pendingUnlock.playerId}
+              fullName={pendingUnlock.fullName}
+              initialShareCount={pendingUnlock.shareCount}
+              shareTarget={pendingUnlock.shareTarget}
+              onUnlocked={(couponNumber, emailSent) => {
+                try {
+                  sessionStorage.removeItem("slrj_pending_player_id");
+                } catch {
+                  // ignore
+                }
+                setTicket({
+                  couponNumber,
+                  fullName: pendingUnlock.fullName,
+                  city: pendingUnlock.city,
+                  drawDate: pendingUnlock.drawDate,
+                  campaignName: pendingUnlock.campaignName,
+                  emailSent,
+                });
+                setPendingUnlock(null);
+              }}
+            />
           ) : (
             <motion.div
               key={shakeKey}
@@ -553,6 +666,7 @@ export default function HomePage() {
                         <label className="block text-xs font-mono text-slate-300 mb-1">{f.label}</label>
                         <div className="relative">
                           <input
+                            suppressHydrationWarning
                             required
                             type={f.type}
                             placeholder={f.ph}
@@ -576,6 +690,7 @@ export default function HomePage() {
                       </span>
                     </div>
                     <input
+                      suppressHydrationWarning
                       required
                       type="number"
                       placeholder="Answer"
@@ -587,6 +702,7 @@ export default function HomePage() {
 
                   <label className="flex items-start gap-2.5 text-xs text-slate-300 cursor-pointer">
                     <input
+                      suppressHydrationWarning
                       type="checkbox"
                       checked={form.acceptedTerms}
                       onChange={(e) => setForm({ ...form, acceptedTerms: e.target.checked })}
@@ -602,6 +718,7 @@ export default function HomePage() {
                   </label>
 
                   <button
+                    suppressHydrationWarning
                     type="submit"
                     disabled={submitting}
                     className="btn-gold-shine w-full rounded-xl py-4 text-xs font-bold uppercase tracking-[0.2em]"
@@ -645,6 +762,7 @@ export default function HomePage() {
           </div>
         </section>
       </main>
+      )}
 
       <Footer />
     </div>

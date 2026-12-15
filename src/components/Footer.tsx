@@ -8,13 +8,11 @@ export function Footer() {
 
       <div className="mx-auto max-w-6xl grid gap-8 sm:grid-cols-3 text-xs text-[#B8C0D2]">
         <div>
-          <div className="inline-flex rounded-2xl border border-yellow-400/35 bg-[#080D1C]/90 px-3.5 py-2 shadow-[0_0_22px_rgba(255,215,0,0.18)] mb-3">
-            <img
-              src="/slrj-logo.png"
-              alt="SLRJ Digital"
-              className="h-10 w-auto object-contain drop-shadow-[0_0_10px_rgba(192,132,252,0.35)]"
-            />
-          </div>
+          <img
+            src="/slrj-logo.png"
+            alt="SLRJ Digital"
+            className="h-14 sm:h-16 w-auto object-contain brightness-110 contrast-110 drop-shadow-[0_0_14px_rgba(192,132,252,0.45)] mb-3"
+          />
           <p className="font-mono text-[11px] text-[#C084FC] mb-1.5">Learn. Build. Grow.</p>
           <p className="leading-relaxed text-slate-400">
             Website Development, Website Maintenance &amp; Support, UI/UX Design, and AI Solutions.

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
+import { Sparkles, Trophy } from "lucide-react";
 
 function FlipUnit({ label, val }: { label: string; val: number }) {
   const padded = String(val).padStart(2, "0");
@@ -30,9 +32,13 @@ export function CountdownTimer({ targetDate }: { targetDate: string }) {
   const [left, setLeft] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0, expired: false });
 
   useEffect(() => {
+    const isPreviewExpired =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("preview") === "expired";
+
     const target = new Date(targetDate).getTime();
     const update = () => {
-      const diff = target - Date.now();
+      const diff = isPreviewExpired ? 0 : target - Date.now();
       if (diff <= 0) {
         setLeft({ days: 0, hours: 0, minutes: 0, seconds: 0, expired: true });
         return;
@@ -52,9 +58,20 @@ export function CountdownTimer({ targetDate }: { targetDate: string }) {
 
   if (left.expired) {
     return (
-      <div className="inline-flex items-center gap-2 rounded-2xl border border-yellow-400/50 bg-yellow-500/15 px-6 py-3 font-mono text-xs font-bold tracking-widest text-yellow-200">
-        DRAW WINDOW OPEN — CHECK RESULTS
-      </div>
+      <motion.div
+        initial={{ opacity: 0, scale: 0.92 }}
+        animate={{ opacity: 1, scale: 1 }}
+        className="flex flex-col sm:flex-row items-center gap-3"
+      >
+        <Link
+          href="/results"
+          className="btn-gold-shine inline-flex items-center justify-center gap-2.5 rounded-2xl px-7 py-4 text-xs sm:text-sm font-bold uppercase tracking-widest shadow-[0_0_35px_rgba(255,215,0,0.55)]"
+        >
+          <Trophy className="h-4 w-4" />
+          Check Draw Results
+          <Sparkles className="h-4 w-4" />
+        </Link>
+      </motion.div>
     );
   }
 

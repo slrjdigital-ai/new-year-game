@@ -24,50 +24,49 @@ export function Navbar() {
           : "border-b border-yellow-400/15 bg-[#080D1C]/72 shadow-md shadow-black/25"
       }`}
     >
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
-        {/* Logo on dark frosted glass pill with subtle gold & purple glow */}
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6">
         <Link
           href="/"
-          className="inline-flex items-center rounded-2xl border border-yellow-400/35 bg-[#080D1C]/85 px-3.5 py-1.5 backdrop-blur-md shadow-[0_0_24px_rgba(255,215,0,0.2)] transition-transform hover:scale-105"
+          className="inline-flex items-center rounded-xl bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.22)_0%,transparent_74%)] px-2 py-0.5 transition-transform hover:scale-105 shrink-0"
         >
           <img
             src="/slrj-logo.png"
             alt="SLRJ Digital — Official Brand Logo"
-            className="h-9 sm:h-10 w-auto object-contain drop-shadow-[0_0_10px_rgba(192,132,252,0.4)]"
+            className="h-9 sm:h-14 lg:h-16 w-auto object-contain brightness-125 contrast-110 drop-shadow-[0_0_12px_rgba(255,255,255,0.48)]"
           />
         </Link>
 
-        <nav className="flex items-center gap-2 sm:gap-3">
+        <nav className="flex items-center gap-1 sm:gap-3 shrink-0">
           <Link
             href="/check-coupon"
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1 rounded-xl px-2 py-2 sm:px-3 text-[11px] sm:text-xs font-medium transition whitespace-nowrap ${
               pathname === "/check-coupon"
                 ? "bg-yellow-400/15 text-yellow-200 border border-yellow-400/40"
                 : "text-[#DCE8FA] hover:text-yellow-200"
             }`}
           >
-            <Ticket className="h-3.5 w-3.5 text-yellow-300" />
+            <Ticket className="h-3.5 w-3.5 text-yellow-300 shrink-0" />
             <span>My Coupon</span>
           </Link>
 
           <Link
             href="/results"
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1 rounded-xl px-2 py-2 sm:px-3 text-[11px] sm:text-xs font-medium transition whitespace-nowrap ${
               pathname === "/results"
                 ? "bg-yellow-400/15 text-yellow-200 border border-yellow-400/40"
                 : "text-[#DCE8FA] hover:text-yellow-200"
             }`}
           >
-            <Trophy className="h-3.5 w-3.5 text-yellow-300" />
+            <Trophy className="h-3.5 w-3.5 text-yellow-300 shrink-0" />
             <span>Results</span>
           </Link>
 
           <Link
             href="/#register"
-            className="btn-gold-shine inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider"
+            className="btn-gold-shine inline-flex items-center gap-1 rounded-xl px-2.5 py-2 sm:px-4 text-[11px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            Register
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span>Register</span>
           </Link>
         </nav>
       </div>

@@ -3,8 +3,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model Player {
@@ -23,6 +24,8 @@ model Coupon {
   id           String   @id @default(cuid())
   couponNumber String   @unique
   playerId     String   @unique
+  shareCount   Int      @default(0)
+  isUnlocked   Boolean  @default(false)
   status       String   @default("ACTIVE") // ACTIVE | WINNER | NOT_SELECTED
   createdAt    DateTime @default(now())
 
@@ -36,9 +39,9 @@ model CampaignConfig {
   tagline           String   @default("Celebrate 2027 with SLRJ Digital — Win Website, UI/UX & AI Growth Packages.")
   startDate         DateTime
   drawDate          DateTime
-  prizeFirst        String   @default("100% Free Custom Business Website + 3 Months Support")
-  prizeSecond       String   @default("50% OFF Website Development or AI Automation Setup")
-  prizeThird        String   @default("Free UI/UX Audit & High-Converting Landing Page Design")
+  prizeFirst        String   @default("75% Discount on Website Development")
+  prizeSecond       String   @default("50% Discount on Website Development")
+  prizeThird        String   @default("25% Discount on Website Development")
   registrationsOpen Boolean  @default(true)
   drawCompleted     Boolean  @default(false)
   resultsPublished  Boolean  @default(false)

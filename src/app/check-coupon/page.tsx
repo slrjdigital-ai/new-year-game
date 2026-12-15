@@ -6,13 +6,18 @@ import { Search, Ticket, Trophy } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { FireworksCanvas } from "@/components/FireworksCanvas";
+import { WhatsAppUnlockStep } from "@/components/WhatsAppUnlockStep";
 
 interface CouponResult {
   coupon: {
+    playerId: string;
     couponNumber: string;
     playerName: string;
     city: string;
-    status: "ACTIVE" | "WINNER" | "NOT_SELECTED";
+    status: "LOCKED" | "ACTIVE" | "WINNER" | "NOT_SELECTED";
+    shareCount: number;
+    shareTarget: number;
+    isUnlocked: boolean;
     createdAt: string;
     winner: { rank: number; prizeTitle: string } | null;
   };
@@ -66,15 +71,17 @@ export default function CheckCouponPage() {
           <div className="relative">
             <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
             <input
+              suppressHydrationWarning
               required
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="SLRJ-2027-00001 or +91 98200..."
-              className="w-full rounded-xl border border-yellow-400/25 bg-[#070b22]/90 pl-10 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:border-yellow-400 focus:outline-none"
+              className="w-full rounded-xl border border-yellow-400/25 bg-[#070b22]/90 pl-10 pr-4 py-3 text-base sm:text-sm text-white placeholder-slate-500 focus:border-yellow-400 focus:outline-none"
             />
           </div>
           <button
+            suppressHydrationWarning
             type="submit"
             disabled={loading}
             className="btn-gold-shine w-full rounded-xl py-3.5 text-xs font-bold uppercase tracking-widest"
@@ -95,7 +102,32 @@ export default function CheckCouponPage() {
           </motion.div>
         )}
 
-        {result && (
+        {result && !result.coupon.isUnlocked && (
+          <div className="mt-6">
+            <WhatsAppUnlockStep
+              playerId={result.coupon.playerId}
+              fullName={result.coupon.playerName}
+              initialShareCount={result.coupon.shareCount}
+              shareTarget={result.coupon.shareTarget}
+              onUnlocked={(couponNumber) =>
+                setResult((prev) =>
+                  prev
+                    ? {
+                        coupon: {
+                          ...prev.coupon,
+                          isUnlocked: true,
+                          status: "ACTIVE",
+                          couponNumber,
+                        },
+                      }
+                    : prev
+                )
+              }
+            />
+          </div>
+        )}
+
+        {result && result.coupon.isUnlocked && (
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}

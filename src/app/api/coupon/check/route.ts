@@ -34,18 +34,25 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "No coupon found for that number or phone." }, { status: 404 });
     }
 
-    // Only reveal WINNER / NOT_SELECTED once results are published; otherwise show ACTIVE
-    const publicStatus = campaign?.resultsPublished ? coupon.status : "ACTIVE";
+    const publicStatus = !coupon.isUnlocked
+      ? "LOCKED"
+      : campaign?.resultsPublished
+        ? coupon.status
+        : "ACTIVE";
 
     return NextResponse.json({
       coupon: {
-        couponNumber: coupon.couponNumber,
+        playerId: coupon.playerId,
+        couponNumber: coupon.isUnlocked ? coupon.couponNumber : "LOCKED (Complete 20 WhatsApp Shares)",
         playerName: maskWinnerName(coupon.player.fullName),
         city: coupon.player.city,
         status: publicStatus,
+        shareCount: coupon.shareCount,
+        shareTarget: 20,
+        isUnlocked: coupon.isUnlocked,
         createdAt: coupon.createdAt,
         winner:
-          campaign?.resultsPublished && coupon.winner
+          coupon.isUnlocked && campaign?.resultsPublished && coupon.winner
             ? { rank: coupon.winner.rank, prizeTitle: coupon.winner.prizeTitle }
             : null,
       },

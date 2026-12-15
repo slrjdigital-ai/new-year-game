@@ -117,6 +117,8 @@ export async function POST(req: Request) {
         data: {
           couponNumber,
           playerId: player.id,
+          shareCount: 0,
+          isUnlocked: false,
           status: "ACTIVE",
         },
       });
@@ -124,22 +126,16 @@ export async function POST(req: Request) {
       return { player, coupon };
     });
 
-    const emailResult = await sendCouponEmail({
-      to: result.player.email,
-      fullName: result.player.fullName,
-      couponNumber: result.coupon.couponNumber,
-      campaignName: campaign.campaignName,
-      drawDate: campaign.drawDate,
-    });
-
     return NextResponse.json(
       {
-        couponNumber: result.coupon.couponNumber,
+        playerId: result.player.id,
         fullName: result.player.fullName,
         city: result.player.city,
         drawDate: campaign.drawDate,
         campaignName: campaign.campaignName,
-        emailSent: emailResult.sent,
+        shareCount: 0,
+        shareTarget: 20,
+        isUnlocked: false,
       },
       { status: 201 }
     );
