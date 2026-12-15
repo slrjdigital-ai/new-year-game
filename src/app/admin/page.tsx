@@ -75,6 +75,7 @@ export default function AdminDashboardPage() {
   const [sortAsc, setSortAsc] = useState(false);
   const [campaignForm, setCampaignForm] = useState<CampaignData | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [confirmModal, setConfirmModal] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PlayerRow | null>(null);
   const [deletingPlayer, setDeletingPlayer] = useState(false);
@@ -89,20 +90,32 @@ export default function AdminDashboardPage() {
   };
 
   const loadData = useCallback(async () => {
+    setLoadError(null);
     const params = new URLSearchParams();
     if (search) params.set("search", search);
     if (cityFilter !== "ALL") params.set("city", cityFilter);
 
-    const res = await fetch(`/api/admin/dashboard?${params.toString()}`);
-    if (res.status === 401) {
-      router.push("/admin/login");
-      return;
-    }
-    if (res.ok) {
+    try {
+      const res = await fetch(`/api/admin/dashboard?${params.toString()}`);
+      if (res.status === 401) {
+        router.push("/admin/login");
+        return;
+      }
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        setLoadError(errJson.error || `Dashboard failed to load (HTTP ${res.status}).`);
+        return;
+      }
       const json: DashboardData = await res.json();
+      if (!json.campaign) {
+        setLoadError("Campaign configuration is missing in the database.");
+        return;
+      }
       setData(json);
       setCampaignForm((prev) => prev || json.campaign);
       if (json.campaign.drawCompleted) setRevealedCount(3);
+    } catch {
+      setLoadError("Network error while loading admin dashboard.");
     }
   }, [router, search, cityFilter]);
 
@@ -204,6 +217,34 @@ export default function AdminDashboardPage() {
       setDeletingPlayer(false);
     }
   };
+
+  if (loadError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="glass-luxury max-w-md w-full rounded-3xl border border-red-400/40 p-6 text-center space-y-4">
+          <h2 className="font-[family-name:var(--font-playfair)] text-2xl font-bold text-white">
+            Could Not Load Admin Dashboard
+          </h2>
+          <p className="text-xs text-red-200 break-words">{loadError}</p>
+          <div className="flex justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={loadData}
+              className="btn-gold-shine rounded-xl px-5 py-2.5 text-xs font-bold uppercase tracking-wider"
+            >
+              Retry
+            </button>
+            <Link
+              href="/admin/login"
+              className="btn-glass rounded-xl px-5 py-2.5 text-xs font-semibold"
+            >
+              Admin Login
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!data || !campaignForm) {
     return (
