@@ -15,6 +15,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  Trash2,
   Trophy,
   Users,
   X,
@@ -75,6 +76,8 @@ export default function AdminDashboardPage() {
   const [campaignForm, setCampaignForm] = useState<CampaignData | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [confirmModal, setConfirmModal] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<PlayerRow | null>(null);
+  const [deletingPlayer, setDeletingPlayer] = useState(false);
 
   const [drawing, setDrawing] = useState(false);
   const [revealedCount, setRevealedCount] = useState(0);
@@ -177,6 +180,28 @@ export default function AdminDashboardPage() {
     if (res.ok) {
       showToast(`Winner marked ${deliveryStatus}`);
       await loadData();
+    }
+  };
+
+  const handleDeletePlayer = async () => {
+    if (!deleteTarget) return;
+    setDeletingPlayer(true);
+    try {
+      const res = await fetch(`/api/admin/players/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(json.error || "Failed to delete player.");
+        return;
+      }
+      showToast(`Deleted player ${deleteTarget.fullName}.`);
+      setDeleteTarget(null);
+      await loadData();
+    } catch {
+      showToast("Network error while deleting player.");
+    } finally {
+      setDeletingPlayer(false);
     }
   };
 
@@ -680,7 +705,8 @@ export default function AdminDashboardPage() {
                     <th className="py-3 pr-4">WhatsApp</th>
                     <th className="py-3 pr-4">Email</th>
                     <th className="py-3 pr-4">City</th>
-                    <th className="py-3">Status</th>
+                    <th className="py-3 pr-4">Status</th>
+                    <th className="py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/5">
@@ -693,7 +719,18 @@ export default function AdminDashboardPage() {
                       <td className="py-3 pr-4 font-mono text-slate-300">{p.phone}</td>
                       <td className="py-3 pr-4 text-slate-300">{p.email}</td>
                       <td className="py-3 pr-4 text-slate-300">{p.city}</td>
-                      <td className="py-3 font-mono">{p.coupon?.status}</td>
+                      <td className="py-3 pr-4 font-mono">{p.coupon?.status}</td>
+                      <td className="py-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(p)}
+                          aria-label={`Delete ${p.fullName}`}
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-red-300 transition hover:border-red-400/60 hover:bg-red-500/20"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Delete</span>
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -900,6 +937,67 @@ export default function AdminDashboardPage() {
           </div>
         )}
       </main>
+
+      <AnimatePresence>
+        {deleteTarget && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.94, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.94, opacity: 0 }}
+              className="glass-luxury w-full max-w-md rounded-2xl border border-red-400/35 p-6 space-y-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-[family-name:var(--font-playfair)] text-xl font-bold text-white">
+                    Delete Player?
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-300">
+                    This will permanently remove{" "}
+                    <strong className="text-white">{deleteTarget.fullName}</strong> (
+                    <span className="font-mono text-yellow-300">
+                      {deleteTarget.coupon?.couponNumber || "No coupon"}
+                    </span>
+                    ) and their coupon from the database.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={deletingPlayer}
+                  className="text-slate-400 hover:text-white"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(null)}
+                  disabled={deletingPlayer}
+                  className="btn-glass rounded-xl px-4 py-2 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeletePlayer}
+                  disabled={deletingPlayer}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-red-500 disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{deletingPlayer ? "Deleting..." : "Delete Player"}</span>
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
