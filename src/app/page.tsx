@@ -10,7 +10,6 @@ import {
   Award,
   Check,
   CheckCircle2,
-  ChevronDown,
   Clock,
   Gift,
   ShieldCheck,
@@ -27,6 +26,7 @@ import { CountdownTimer } from "@/components/CountdownTimer";
 import { CouponTicket } from "@/components/CouponTicket";
 import { WhatsAppUnlockStep } from "@/components/WhatsAppUnlockStep";
 import { WinnersRevealStage } from "@/components/WinnersRevealStage";
+import { GoldenTicketFaq } from "@/components/GoldenTicketFaq";
 
 const LuckyDrawBallMachine = dynamic(
   () => import("@/components/LuckyDrawBallMachine").then((m) => m.LuckyDrawBallMachine),
@@ -46,25 +46,6 @@ interface Campaign {
 }
 
 const HEADLINE_LINE_1 = "Win Big This New Year";
-
-const FAQS = [
-  {
-    q: "Is registration completely free?",
-    a: "Yes! Entering the SLRJ Digital New Year 2027 Lucky Draw is 100% free with no purchase required.",
-  },
-  {
-    q: "Can I register more than once?",
-    a: "No. To keep the draw fair, only one entry per WhatsApp phone number and per email address is permitted.",
-  },
-  {
-    q: "How are the 3 winners selected?",
-    a: "On draw day, our system uses cryptographically secure random selection so every active coupon has an equal chance.",
-  },
-  {
-    q: "How will I know if I won?",
-    a: "Check your coupon status anytime on 'Check My Coupon' or 'Results'. SLRJ Digital also contacts winners directly via WhatsApp & email.",
-  },
-];
 
 function AnimatedCount({ target }: { target: number }) {
   const [val, setVal] = useState(0);
@@ -116,7 +97,6 @@ export default function HomePage() {
     campaignName: string;
     emailSent: boolean;
   } | null>(null);
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [timeEnded, setTimeEnded] = useState(false);
   const [previewDrawMode, setPreviewDrawMode] = useState(false);
 
@@ -751,35 +731,12 @@ export default function HomePage() {
         </section>
 
         {/* FAQ */}
-        <section className="mx-auto max-w-4xl px-4 py-12 sm:px-6 space-y-6">
-          <div className="text-center">
-            <span className="font-mono text-xs tracking-widest text-yellow-300 uppercase">FAQ</span>
-            <h2 className="mt-1 font-[family-name:var(--font-playfair)] text-3xl font-bold text-white">
-              Frequently Asked Questions
-            </h2>
-          </div>
-          <div className="space-y-3">
-            {FAQS.map((item, idx) => (
-              <div key={item.q} className="glass-luxury rounded-2xl overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                  className="flex w-full items-center justify-between px-5 py-4 text-left text-sm font-semibold text-white"
-                >
-                  <span>{item.q}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-yellow-300 transition-transform ${
-                      openFaq === idx ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-                {openFaq === idx && (
-                  <div className="px-5 pb-4 text-xs leading-relaxed text-slate-300">{item.a}</div>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
+        <GoldenTicketFaq
+          formattedDrawDate={formattedDrawDate}
+          prizeFirst={campaign?.prizeFirst}
+          prizeSecond={campaign?.prizeSecond}
+          prizeThird={campaign?.prizeThird}
+        />
       </main>
       )}
 

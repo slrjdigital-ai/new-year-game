@@ -139,9 +139,23 @@ body {
   transform: translateY(-1px);
 }
 
+@keyframes ticketArrow {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+
+.animate-ticket-arrow {
+  animation: ticketArrow 1.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bg-luxury-shift,
-  .text-gold-shimmer {
+  .text-gold-shimmer,
+  .animate-ticket-arrow {
     animation: none !important;
   }
   * {
