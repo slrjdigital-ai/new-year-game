@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Search, Ticket, Trophy } from "lucide-react";
+import { Search, Trophy } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { FireworksCanvas } from "@/components/FireworksCanvas";
 import { WhatsAppUnlockStep } from "@/components/WhatsAppUnlockStep";
+import { CouponTicket } from "@/components/CouponTicket";
 
 interface CouponResult {
   coupon: {
@@ -20,6 +21,11 @@ interface CouponResult {
     isUnlocked: boolean;
     createdAt: string;
     winner: { rank: number; prizeTitle: string } | null;
+  };
+  campaign?: {
+    campaignName?: string;
+    drawDate?: string;
+    resultsPublished?: boolean;
   };
 }
 
@@ -131,13 +137,10 @@ export default function CheckCouponPage() {
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            className="mt-6 glass-luxury rounded-3xl p-6 space-y-4"
+            className="mt-6 space-y-5"
           >
-            <div className="flex items-center justify-between border-b border-yellow-400/20 pb-3">
-              <div className="flex items-center gap-2 font-mono text-xs text-yellow-300">
-                <Ticket className="h-4 w-4" />
-                {result.coupon.couponNumber}
-              </div>
+            <div className="glass-luxury rounded-2xl px-5 py-3.5 flex items-center justify-between">
+              <span className="font-mono text-xs text-slate-300">TICKET STATUS</span>
               <span
                 className={`rounded-full px-3 py-1 font-mono text-[11px] font-bold ${
                   result.coupon.status === "WINNER"
@@ -151,23 +154,12 @@ export default function CheckCouponPage() {
                   ? "WINNER!"
                   : result.coupon.status === "NOT_SELECTED"
                     ? "NOT SELECTED"
-                    : "ACTIVE"}
+                    : "ACTIVE ENTRY"}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div>
-                <span className="text-slate-400 block">PARTICIPANT</span>
-                <span className="font-semibold text-white">{result.coupon.playerName}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block">CITY</span>
-                <span className="font-semibold text-white">{result.coupon.city}</span>
-              </div>
-            </div>
-
             {result.coupon.winner && (
-              <div className="rounded-2xl border border-yellow-400/50 bg-yellow-400/10 p-4 text-center">
+              <div className="glass-luxury rounded-2xl border border-yellow-400/50 bg-yellow-400/10 p-4 text-center">
                 <Trophy className="mx-auto h-6 w-6 text-yellow-300 mb-1" />
                 <div className="font-mono text-xs text-yellow-200">
                   RANK #{result.coupon.winner.rank} WINNER
@@ -175,6 +167,16 @@ export default function CheckCouponPage() {
                 <div className="mt-1 font-bold text-white">{result.coupon.winner.prizeTitle}</div>
               </div>
             )}
+
+            <CouponTicket
+              couponNumber={result.coupon.couponNumber}
+              fullName={result.coupon.playerName}
+              city={result.coupon.city}
+              campaignName={
+                result.campaign?.campaignName || "SLRJ Digital New Year 2027 Lucky Draw"
+              }
+              drawDate={result.campaign?.drawDate || result.coupon.createdAt}
+            />
           </motion.div>
         )}
       </main>

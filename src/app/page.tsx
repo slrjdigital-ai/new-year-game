@@ -127,10 +127,23 @@ export default function HomePage() {
       .finally(() => setLoadingCampaign(false));
 
     try {
-      const savedId = sessionStorage.getItem("slrj_pending_player_id");
+      const savedId =
+        localStorage.getItem("slrj_player_id") ||
+        sessionStorage.getItem("slrj_pending_player_id");
       if (savedId) {
         fetch(`/api/coupon/share?playerId=${encodeURIComponent(savedId)}`)
-          .then((r) => (r.ok ? r.json() : null))
+          .then((r) => {
+            if (r.status === 404) {
+              try {
+                localStorage.removeItem("slrj_player_id");
+                sessionStorage.removeItem("slrj_pending_player_id");
+              } catch {
+                // ignore
+              }
+              return null;
+            }
+            return r.ok ? r.json() : null;
+          })
           .then((s) => {
             if (!s) return;
             if (s.isUnlocked && s.couponNumber) {
@@ -145,7 +158,8 @@ export default function HomePage() {
             } else {
               setPendingUnlock(s);
             }
-          });
+          })
+          .catch(() => {});
       }
     } catch {
       // ignore
@@ -201,6 +215,7 @@ export default function HomePage() {
         return;
       }
       try {
+        localStorage.setItem("slrj_player_id", json.playerId);
         sessionStorage.setItem("slrj_pending_player_id", json.playerId);
       } catch {
         // ignore
@@ -739,7 +754,7 @@ export default function HomePage() {
                   shareTarget={pendingUnlock.shareTarget}
                   onUnlocked={(couponNumber, emailSent) => {
                     try {
-                      sessionStorage.removeItem("slrj_pending_player_id");
+                      localStorage.setItem("slrj_player_id", pendingUnlock.playerId);
                     } catch {
                       // ignore
                     }
