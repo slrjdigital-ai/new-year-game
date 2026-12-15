@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { sendCouponEmail } from "@/lib/email";
 
-const SHARE_TARGET = 20;
+const SHARE_TARGET = 5;
 
 export async function GET(req: Request) {
   try {

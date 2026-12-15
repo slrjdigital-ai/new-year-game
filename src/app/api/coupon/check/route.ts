@@ -43,12 +43,12 @@ export async function GET(req: Request) {
     return NextResponse.json({
       coupon: {
         playerId: coupon.playerId,
-        couponNumber: coupon.isUnlocked ? coupon.couponNumber : "LOCKED (Complete 20 WhatsApp Shares)",
+        couponNumber: coupon.isUnlocked ? coupon.couponNumber : "LOCKED (Complete 5 WhatsApp Shares)",
         playerName: maskWinnerName(coupon.player.fullName),
         city: coupon.player.city,
         status: publicStatus,
         shareCount: coupon.shareCount,
-        shareTarget: 20,
+        shareTarget: 5,
         isUnlocked: coupon.isUnlocked,
         createdAt: coupon.createdAt,
         winner:

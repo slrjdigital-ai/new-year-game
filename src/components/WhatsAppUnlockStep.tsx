@@ -8,7 +8,7 @@ export function WhatsAppUnlockStep({
   playerId,
   fullName,
   initialShareCount,
-  shareTarget = 20,
+  shareTarget = 5,
   onUnlocked,
 }: {
   playerId: string;

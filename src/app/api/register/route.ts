@@ -181,7 +181,7 @@ export async function POST(req: Request) {
         drawDate: campaign.drawDate,
         campaignName: campaign.campaignName,
         shareCount: 0,
-        shareTarget: 20,
+        shareTarget: 5,
         isUnlocked: false,
       },
       { status: 201 }
