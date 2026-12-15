@@ -152,11 +152,84 @@ body {
   animation: ticketArrow 1.4s ease-in-out infinite;
 }
 
+/* Footer animated gold top line & subtle drifting sparkles */
+@keyframes footerGoldShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.footer-gold-line {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 215, 0, 0.25) 25%,
+    #ffd700 50%,
+    rgba(255, 215, 0, 0.25) 75%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: footerGoldShimmer 4.5s linear infinite;
+}
+
+@keyframes footerSparkleFloat {
+  0%, 100% {
+    transform: translateY(0px) scale(0.9);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translateY(-8px) scale(1.15);
+    opacity: 0.7;
+  }
+}
+
+.footer-sparkle-drift {
+  animation: footerSparkleFloat 4.8s ease-in-out infinite;
+}
+
+.footer-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  transition: color 0.2s ease;
+}
+
+.footer-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, #ffd700, #f5b301);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.24s ease;
+}
+
+.footer-link:hover,
+.footer-link:focus-visible {
+  color: #ffd700;
+}
+
+.footer-link:hover::after,
+.footer-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bg-luxury-shift,
   .text-gold-shimmer,
-  .animate-ticket-arrow {
+  .animate-ticket-arrow,
+  .footer-gold-line,
+  .footer-sparkle-drift {
     animation: none !important;
+  }
+  .footer-link::after {
+    transition: none !important;
   }
   * {
     scroll-behavior: auto !important;
