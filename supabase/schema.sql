@@ -1,0 +1,63 @@
+-- SLRJ Digital New Year 2027 Lucky Draw — Supabase PostgreSQL Schema
+-- Optional: Run this in Supabase SQL Editor or use `npx prisma db push`.
+
+CREATE TABLE IF NOT EXISTS "Player" (
+  "id" TEXT PRIMARY KEY,
+  "fullName" TEXT NOT NULL,
+  "phone" TEXT NOT NULL UNIQUE,
+  "email" TEXT NOT NULL UNIQUE,
+  "city" TEXT NOT NULL,
+  "acceptedTerms" BOOLEAN NOT NULL DEFAULT TRUE,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "Coupon" (
+  "id" TEXT PRIMARY KEY,
+  "couponNumber" TEXT NOT NULL UNIQUE,
+  "playerId" TEXT NOT NULL UNIQUE REFERENCES "Player"("id") ON DELETE CASCADE,
+  "status" TEXT NOT NULL DEFAULT 'ACTIVE',
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "CampaignConfig" (
+  "id" TEXT PRIMARY KEY DEFAULT 'default',
+  "campaignName" TEXT NOT NULL DEFAULT 'SLRJ Digital New Year 2027 Lucky Draw',
+  "tagline" TEXT NOT NULL DEFAULT 'Celebrate 2027 with SLRJ Digital — Win Website, UI/UX & AI Growth Packages.',
+  "startDate" TIMESTAMP(3) NOT NULL,
+  "drawDate" TIMESTAMP(3) NOT NULL,
+  "prizeFirst" TEXT NOT NULL,
+  "prizeSecond" TEXT NOT NULL,
+  "prizeThird" TEXT NOT NULL,
+  "registrationsOpen" BOOLEAN NOT NULL DEFAULT TRUE,
+  "drawCompleted" BOOLEAN NOT NULL DEFAULT FALSE,
+  "resultsPublished" BOOLEAN NOT NULL DEFAULT FALSE,
+  "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "Winner" (
+  "id" TEXT PRIMARY KEY,
+  "rank" INTEGER NOT NULL UNIQUE,
+  "couponId" TEXT NOT NULL UNIQUE REFERENCES "Coupon"("id") ON DELETE CASCADE,
+  "prizeTitle" TEXT NOT NULL,
+  "deliveryStatus" TEXT NOT NULL DEFAULT 'PENDING',
+  "drawnAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "AdminUser" (
+  "id" TEXT PRIMARY KEY,
+  "email" TEXT NOT NULL UNIQUE,
+  "name" TEXT NOT NULL,
+  "passwordHash" TEXT NOT NULL,
+  "role" TEXT NOT NULL DEFAULT 'SUPER_ADMIN',
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS "AuditLog" (
+  "id" TEXT PRIMARY KEY,
+  "adminId" TEXT NOT NULL REFERENCES "AdminUser"("id") ON DELETE CASCADE,
+  "adminEmail" TEXT NOT NULL,
+  "action" TEXT NOT NULL,
+  "details" TEXT NOT NULL DEFAULT '{}',
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

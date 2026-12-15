@@ -1,26 +1,150 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --slrj-void: #080d1c;
+  --slrj-navy: #011842;
+  --slrj-purple: #8500a8;
+  --slrj-violet: #a63dff;
+  --slrj-lavender: #c084fc;
+  --slrj-cobalt: #367df5;
+  --gold-start: #ffd700;
+  --gold-end: #f5b301;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-outfit), system-ui, sans-serif;
+  --font-display: var(--font-playfair), Georgia, serif;
+  --font-mono: var(--font-jetbrains), monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html,
+body {
+  background-color: #080d1c;
+  color: #f5f6fa;
+  font-family: var(--font-outfit), system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+/* SLRJ Digital brand gradient (#080D1C -> #011842 -> #3F0250) with subtle animation */
+.bg-luxury-shift {
+  background:
+    radial-gradient(circle at 15% 15%, rgba(166, 61, 255, 0.22), transparent 44%),
+    radial-gradient(circle at 85% 22%, rgba(54, 125, 245, 0.18), transparent 42%),
+    radial-gradient(circle at 50% 85%, rgba(133, 0, 168, 0.18), transparent 48%),
+    linear-gradient(135deg, #080d1c 0%, #011842 52%, #0b0d14 100%);
+  background-size: 160% 160%;
+  animation: luxuryShift 16s ease-in-out infinite alternate;
+}
+
+@keyframes luxuryShift {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 100% 100%;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Gold shimmer text sweep */
+.text-gold-shimmer {
+  background: linear-gradient(
+    110deg,
+    #f5b301 0%,
+    #ffd700 28%,
+    #fff7cc 48%,
+    #ffd700 66%,
+    #f5b301 100%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: goldShimmer 4.5s linear infinite;
+}
+
+@keyframes goldShimmer {
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+
+/* Frosted Glassmorphism Card with SLRJ purple/cobalt border glow */
+.glass-luxury {
+  background: linear-gradient(145deg, rgba(16, 27, 53, 0.78) 0%, rgba(8, 13, 28, 0.9) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(192, 132, 252, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(220, 232, 250, 0.12),
+    0 24px 60px -15px rgba(0, 0, 0, 0.78);
+}
+
+/* Glowing Gold CTA with shine sweep */
+.btn-gold-shine {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #ffd700 0%, #f5b301 100%);
+  color: #080d1c;
+  border: 1px solid rgba(255, 243, 176, 0.85);
+  box-shadow: 0 0 28px -4px rgba(255, 215, 0, 0.5);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.btn-gold-shine::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.72), transparent);
+  transform: skewX(-22deg);
+  animation: autoShine 4s ease-in-out infinite;
+}
+
+@keyframes autoShine {
+  0%, 60% {
+    left: -120%;
+  }
+  100% {
+    left: 140%;
+  }
+}
+
+.btn-gold-shine:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.015);
+  box-shadow: 0 0 38px 0 rgba(255, 215, 0, 0.72);
+}
+
+.btn-gold-shine:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-glass {
+  background: rgba(16, 27, 53, 0.72);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(192, 132, 252, 0.35);
+  color: #f5f6fa;
+  transition: all 0.22s ease;
+}
+
+.btn-glass:hover:not(:disabled) {
+  background: rgba(133, 0, 168, 0.28);
+  border-color: rgba(192, 132, 252, 0.75);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bg-luxury-shift,
+  .text-gold-shimmer {
+    animation: none !important;
+  }
+  * {
+    scroll-behavior: auto !important;
+  }
 }

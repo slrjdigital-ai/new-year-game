@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Player {
+  id            String   @id @default(cuid())
+  fullName      String
+  phone         String   @unique
+  email         String   @unique
+  city          String
+  acceptedTerms Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  coupon Coupon?
+}
+
+model Coupon {
+  id           String   @id @default(cuid())
+  couponNumber String   @unique
+  playerId     String   @unique
+  status       String   @default("ACTIVE") // ACTIVE | WINNER | NOT_SELECTED
+  createdAt    DateTime @default(now())
+
+  player Player  @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  winner Winner?
+}
+
+model CampaignConfig {
+  id                String   @id @default("default")
+  campaignName      String   @default("SLRJ Digital New Year 2027 Lucky Draw")
+  tagline           String   @default("Celebrate 2027 with SLRJ Digital — Win Website, UI/UX & AI Growth Packages.")
+  startDate         DateTime
+  drawDate          DateTime
+  prizeFirst        String   @default("100% Free Custom Business Website + 3 Months Support")
+  prizeSecond       String   @default("50% OFF Website Development or AI Automation Setup")
+  prizeThird        String   @default("Free UI/UX Audit & High-Converting Landing Page Design")
+  registrationsOpen Boolean  @default(true)
+  drawCompleted     Boolean  @default(false)
+  resultsPublished  Boolean  @default(false)
+  updatedAt         DateTime @updatedAt
+}
+
+model Winner {
+  id             String   @id @default(cuid())
+  rank           Int      @unique // 1, 2, 3
+  couponId       String   @unique
+  prizeTitle     String
+  deliveryStatus String   @default("PENDING") // PENDING | CONTACTED | DELIVERED
+  drawnAt        DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("SUPER_ADMIN")
+  createdAt    DateTime @default(now())
+
+  auditLogs AuditLog[]
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  adminEmail String
+  action     String
+  details    String   @default("{}")
+  createdAt  DateTime @default(now())
+
+  admin AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+}
