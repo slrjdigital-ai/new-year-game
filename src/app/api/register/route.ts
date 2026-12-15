@@ -3,7 +3,6 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, getClientIp, normalizePhone, sanitizeText } from "@/lib/security";
 import { formatCouponNumber } from "@/lib/luckydraw";
-import { sendCouponEmail } from "@/lib/email";
 import { ensureSeeded } from "@/lib/seed";
 
 const registerSchema = z.object({
@@ -78,7 +77,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Please enter a valid WhatsApp phone number." }, { status: 400 });
     }
 
-    const existingPhone = await prisma.player.findUnique({ where: { phone: cleanPhone } });
+    const [existingPhone, existingEmail, latestCoupon] = await Promise.all([
+      prisma.player.findUnique({ where: { phone: cleanPhone } }),
+      prisma.player.findUnique({ where: { email: cleanEmail } }),
+      prisma.coupon.findFirst({
+        orderBy: { couponNumber: "desc" },
+        select: { couponNumber: true },
+      }),
+    ]);
+
     if (existingPhone) {
       return NextResponse.json(
         { error: "This WhatsApp number is already registered. Use 'Check My Coupon' to view your ticket." },
@@ -86,7 +93,6 @@ export async function POST(req: Request) {
       );
     }
 
-    const existingEmail = await prisma.player.findUnique({ where: { email: cleanEmail } });
     if (existingEmail) {
       return NextResponse.json(
         { error: "This email address is already registered. Only one entry per person is allowed." },
@@ -94,43 +100,77 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = await prisma.$transaction(async (tx) => {
-      const count = await tx.coupon.count();
-      let seq = count + 1;
-      let couponNumber = formatCouponNumber(seq);
-      while (await tx.coupon.findUnique({ where: { couponNumber } })) {
-        seq++;
-        couponNumber = formatCouponNumber(seq);
+    const lastSeqMatch = latestCoupon?.couponNumber?.match(/(\d+)$/);
+    const seq = lastSeqMatch ? Number(lastSeqMatch[1]) + 1 : 1;
+
+    let createdPlayer: {
+      id: string;
+      fullName: string;
+      city: string;
+    } | null = null;
+
+    // Atomic nested create (avoids interactive $transaction 5s timeout on remote/pooled DBs)
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const couponNumber = formatCouponNumber(seq + attempt);
+      try {
+        createdPlayer = await prisma.player.create({
+          data: {
+            fullName: sanitizeText(data.fullName, 120),
+            phone: cleanPhone,
+            email: cleanEmail,
+            city: sanitizeText(data.city, 100),
+            acceptedTerms: true,
+            coupon: {
+              create: {
+                couponNumber,
+                shareCount: 0,
+                isUnlocked: false,
+                status: "ACTIVE",
+              },
+            },
+          },
+          select: {
+            id: true,
+            fullName: true,
+            city: true,
+          },
+        });
+        break;
+      } catch (err: unknown) {
+        const prismaErr = err as { code?: string; meta?: { target?: string[] } };
+        if (prismaErr?.code === "P2002") {
+          const targets = prismaErr.meta?.target || [];
+          if (targets.includes("phone")) {
+            return NextResponse.json(
+              { error: "This WhatsApp number is already registered. Use 'Check My Coupon' to view your ticket." },
+              { status: 409 }
+            );
+          }
+          if (targets.includes("email")) {
+            return NextResponse.json(
+              { error: "This email address is already registered. Only one entry per person is allowed." },
+              { status: 409 }
+            );
+          }
+          // Coupon number collision — retry next sequence number
+          continue;
+        }
+        throw err;
       }
+    }
 
-      const player = await tx.player.create({
-        data: {
-          fullName: sanitizeText(data.fullName, 120),
-          phone: cleanPhone,
-          email: cleanEmail,
-          city: sanitizeText(data.city, 100),
-          acceptedTerms: true,
-        },
-      });
-
-      const coupon = await tx.coupon.create({
-        data: {
-          couponNumber,
-          playerId: player.id,
-          shareCount: 0,
-          isUnlocked: false,
-          status: "ACTIVE",
-        },
-      });
-
-      return { player, coupon };
-    });
+    if (!createdPlayer) {
+      return NextResponse.json(
+        { error: "Could not allocate a unique coupon number. Please try again." },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json(
       {
-        playerId: result.player.id,
-        fullName: result.player.fullName,
-        city: result.player.city,
+        playerId: createdPlayer.id,
+        fullName: createdPlayer.fullName,
+        city: createdPlayer.city,
         drawDate: campaign.drawDate,
         campaignName: campaign.campaignName,
         shareCount: 0,
