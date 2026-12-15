@@ -8,7 +8,17 @@ import { Sparkles, Trophy } from "lucide-react";
 function FlipUnit({ label, val }: { label: string; val: number }) {
   const padded = String(val).padStart(2, "0");
   return (
-    <div className="glass-luxury relative overflow-hidden rounded-2xl px-3 py-4 text-center border border-yellow-400/30 shadow-[0_0_25px_-8px_rgba(255,215,0,0.4)]">
+    <div className="relative overflow-hidden rounded-2xl border border-yellow-400/35 bg-gradient-to-b from-[#111d42]/95 via-[#0a1128]/95 to-[#060a18]/98 px-2.5 py-3.5 sm:px-4 sm:py-4 text-center shadow-[0_14px_30px_-10px_rgba(0,0,0,0.85),0_0_24px_-8px_rgba(255,215,0,0.35)]">
+      {/* Subtle top gold reflection */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-yellow-300/60 to-transparent"
+      />
+      {/* Split-flap center hairline */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-[44%] h-px bg-black/45"
+      />
       <div className="relative h-10 sm:h-12 flex items-center justify-center overflow-hidden">
         <AnimatePresence mode="popLayout">
           <motion.span
@@ -17,13 +27,15 @@ function FlipUnit({ label, val }: { label: string; val: number }) {
             animate={{ rotateX: 0, opacity: 1, y: 0 }}
             exit={{ rotateX: 85, opacity: 0, y: 12 }}
             transition={{ duration: 0.38, ease: "easeOut" }}
-            className="font-[family-name:var(--font-playfair)] text-3xl sm:text-4xl font-extrabold text-gold-shimmer inline-block"
+            className="font-[family-name:var(--font-playfair)] text-3xl sm:text-4xl font-extrabold text-gold-shimmer inline-block drop-shadow-[0_2px_10px_rgba(255,215,0,0.25)]"
           >
             {padded}
           </motion.span>
         </AnimatePresence>
       </div>
-      <div className="mt-1 font-mono text-[10px] tracking-[0.22em] text-slate-300">{label}</div>
+      <div className="mt-1.5 font-mono text-[10px] font-semibold tracking-[0.22em] text-yellow-100/75">
+        {label}
+      </div>
     </div>
   );
 }

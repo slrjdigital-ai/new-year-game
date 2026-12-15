@@ -263,45 +263,58 @@ export default function HomePage() {
       ) : (
       <main className="relative z-10 flex-1">
         {/* HERO SECTION */}
-        <section className="mx-auto max-w-4xl min-h-[calc(100svh-84px)] flex flex-col justify-center items-center text-center px-4 py-8 sm:px-6">
-          <div className="w-full flex flex-col items-center">
+        <section className="relative mx-auto max-w-5xl min-h-[calc(100svh-80px)] flex flex-col justify-center items-center text-center px-4 py-6 sm:px-6 overflow-hidden">
+          {/* Ambient Luxury Radial Spotlight */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[54%] h-[420px] w-[640px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,215,0,0.13)_0%,rgba(166,61,255,0.10)_42%,transparent_72%)] blur-2xl"
+          />
+
+          <div className="relative z-10 w-full flex flex-col items-center">
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="inline-flex items-center gap-2 rounded-full border border-yellow-400/35 bg-purple-500/10 px-3.5 py-1 text-[11px] font-mono text-yellow-200 mb-3 backdrop-blur-md"
+              className="inline-flex items-center gap-2 rounded-full border border-yellow-400/40 bg-[#0d1736]/80 px-4 py-1.5 text-[11px] font-mono tracking-[0.18em] text-yellow-200 mb-4 backdrop-blur-md shadow-[0_0_24px_-6px_rgba(255,215,0,0.35)]"
             >
-              <Sparkles className="h-3 w-3 text-yellow-300" />
-              NEW YEAR 2027 CELEBRATION • SLRJ DIGITAL
+              <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
+              <span>NEW YEAR 2027 CELEBRATION • SLRJ DIGITAL</span>
             </motion.div>
 
             {/* Tight 2-Line Headline */}
             <h1 className="font-[family-name:var(--font-playfair)] font-extrabold tracking-tight">
-              <span className="block text-3xl sm:text-5xl lg:text-6xl text-white leading-[1.05]">
+              <span className="block text-4xl sm:text-5xl lg:text-6xl text-white leading-[1.06] drop-shadow-[0_4px_24px_rgba(0,0,0,0.55)]">
                 {HEADLINE_LINE_1}
               </span>
-              <span className="block text-5xl sm:text-7xl lg:text-8xl text-gold-shimmer leading-[0.95] -mt-0.5">
+              <span className="block text-6xl sm:text-7xl lg:text-8xl text-gold-shimmer leading-[0.95] mt-0.5 drop-shadow-[0_0_32px_rgba(255,215,0,0.35)]">
                 2027
               </span>
             </h1>
 
-            {/* Slim Single-Line Greeting Pill on Desktop */}
-            <motion.div
+            {/* Clean Editorial Greeting */}
+            <motion.p
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-full border border-yellow-400/30 bg-yellow-400/10 px-4 py-1.5 text-[11px] sm:text-xs text-slate-200 backdrop-blur-sm max-w-full lg:whitespace-nowrap"
+              transition={{ delay: 0.15 }}
+              className="mt-3.5 max-w-xl text-xs sm:text-sm text-slate-300 leading-relaxed"
             >
-              <Sparkles className="h-3.5 w-3.5 text-yellow-300 shrink-0 hidden sm:inline" />
-              <span className="leading-snug">
-                <span className="font-semibold text-yellow-300">Advance Happy New Year 2027</span>{" "}
-                from the SLRJ Digital team. Wishing you and your business a prosperous year ahead!
-              </span>
-            </motion.div>
+              <span className="font-semibold text-yellow-300">Advance Happy New Year 2027</span>{" "}
+              from the SLRJ Digital team — wishing you and your business a prosperous year ahead!
+            </motion.p>
 
-            {/* Countdown + Live Draw Date IST */}
-            <div className="mt-6 w-full max-w-md">
+            {/* Framed Countdown Showcase */}
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.22 }}
+              className="glass-luxury relative mt-6 w-full max-w-lg rounded-3xl border border-yellow-400/25 px-4 py-5 sm:px-6 sm:py-6 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85),0_0_40px_-16px_rgba(255,215,0,0.22)]"
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-yellow-300/60 to-transparent"
+              />
+
               {loadingCampaign ? (
-                <div className="grid grid-cols-4 gap-3">
+                <div className="grid grid-cols-4 gap-2.5 sm:gap-4">
                   {[0, 1, 2, 3].map((i) => (
                     <div key={i} className="h-20 rounded-2xl bg-white/5 animate-pulse" />
                   ))}
@@ -309,27 +322,32 @@ export default function HomePage() {
               ) : (
                 <CountdownTimer targetDate={campaign?.drawDate || "2026-12-31T18:30:00.000Z"} />
               )}
-              <p className="mt-2.5 font-mono text-xs text-yellow-200/90">
-                Live draw on {formattedDrawDate}
-              </p>
-              {!loadingCampaign && (
-                <div className="mt-3 inline-flex items-center justify-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-4 py-1.5 text-xs font-mono text-emerald-200 backdrop-blur-sm">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                  <span>
-                    Coupon Win Chance:{" "}
-                    <strong className="text-yellow-300 font-bold">{winChancePct}%</strong>{" "}
-                    <span className="text-slate-300">
-                      {totalCoupons === 0
-                        ? "(3 winners · Be the first to enter)"
-                        : `(3 winners from ${totalCoupons} ${totalCoupons === 1 ? "registration" : "registrations"})`}
+
+              <div className="mt-4 flex flex-col items-center gap-2.5">
+                <p className="inline-flex items-center gap-1.5 font-mono text-xs text-yellow-200/90">
+                  <Clock className="h-3.5 w-3.5 text-yellow-300 shrink-0" />
+                  <span>Live draw on {formattedDrawDate}</span>
+                </p>
+
+                {!loadingCampaign && (
+                  <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-4 py-1.5 text-[11px] sm:text-xs font-mono text-emerald-200 backdrop-blur-sm">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                    <span>
+                      Win Chance:{" "}
+                      <strong className="text-yellow-300 font-bold">{winChancePct}%</strong>{" "}
+                      <span className="text-slate-300">
+                        {totalCoupons === 0
+                          ? "· 3 winners · Be the first to enter"
+                          : `· 3 winners from ${totalCoupons} ${totalCoupons === 1 ? "entry" : "entries"}`}
+                      </span>
                     </span>
-                  </span>
-                </div>
-              )}
-            </div>
+                  </div>
+                )}
+              </div>
+            </motion.div>
 
             {/* Primary & Secondary CTAs */}
-            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3 w-full sm:w-auto">
+            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3.5 w-full sm:w-auto">
               <a
                 href="#register"
                 onClick={handleHeroRegisterClick}
@@ -348,16 +366,16 @@ export default function HomePage() {
             </div>
 
             {/* Three Trust Badges */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-slate-300">
-              <span className="inline-flex items-center gap-1.5">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 text-xs text-slate-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">
                 <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
                 Free to enter
               </span>
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">
                 <UserCheck className="h-3.5 w-3.5 text-yellow-300" />
                 One entry per person
               </span>
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">
                 <Trophy className="h-3.5 w-3.5 text-yellow-300" />
                 3 winners drawn live
               </span>
@@ -365,15 +383,15 @@ export default function HomePage() {
           </div>
 
           {/* Animated Scroll-Down Mouse Icon */}
-          <div className="mt-8 flex justify-center">
+          <div className="relative z-10 mt-6 flex justify-center">
             <a
               href="#draw-machine"
               aria-label="Scroll down"
               className="flex flex-col items-center gap-1.5 text-slate-400 hover:text-yellow-300 transition"
             >
-              <div className="h-8 w-5 rounded-full border-2 border-yellow-400/50 flex justify-center p-1">
+              <div className="h-7 w-4.5 rounded-full border-2 border-yellow-400/50 flex justify-center p-1">
                 <motion.span
-                  animate={{ y: [0, 10, 0], opacity: [1, 0.2, 1] }}
+                  animate={{ y: [0, 8, 0], opacity: [1, 0.2, 1] }}
                   transition={{ duration: 1.5, repeat: Infinity }}
                   className="h-1.5 w-1.5 rounded-full bg-yellow-300"
                 />
