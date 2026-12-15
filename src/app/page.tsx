@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import confetti from "canvas-confetti";
 import {
   ArrowDown,
@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Clock,
   Gift,
+  Loader2,
   ShieldCheck,
   Sparkles,
   Ticket,
@@ -688,176 +689,300 @@ export default function HomePage() {
 
         {/* REGISTRATION / COUPON REVEAL */}
         <section id="register" className="mx-auto max-w-2xl px-4 py-14 sm:px-6">
-          {ticket ? (
-            <div className="glass-luxury rounded-3xl p-6 sm:p-8 space-y-6">
-              <div className="text-center">
-                <CheckCircle2 className="mx-auto h-11 w-11 text-emerald-400 mb-2" />
-                <h2 className="font-[family-name:var(--font-playfair)] text-3xl font-extrabold text-gold-shimmer">
-                  Welcome to New Year 2027!
-                </h2>
-                <p className="mt-1 text-xs text-slate-300">
-                  {ticket.emailSent
-                    ? "Your golden ticket has been emailed. Download or share it below!"
-                    : "Save your golden ticket below or share it with friends!"}
-                </p>
-              </div>
-              <CouponTicket
-                couponNumber={ticket.couponNumber}
-                fullName={ticket.fullName}
-                city={ticket.city}
-                campaignName={ticket.campaignName}
-                drawDate={ticket.drawDate}
-              />
-            </div>
-          ) : pendingUnlock ? (
-            <WhatsAppUnlockStep
-              playerId={pendingUnlock.playerId}
-              fullName={pendingUnlock.fullName}
-              initialShareCount={pendingUnlock.shareCount}
-              shareTarget={pendingUnlock.shareTarget}
-              onUnlocked={(couponNumber, emailSent) => {
-                try {
-                  sessionStorage.removeItem("slrj_pending_player_id");
-                } catch {
-                  // ignore
-                }
-                setTicket({
-                  couponNumber,
-                  fullName: pendingUnlock.fullName,
-                  city: pendingUnlock.city,
-                  drawDate: pendingUnlock.drawDate,
-                  campaignName: pendingUnlock.campaignName,
-                  emailSent,
-                });
-                setPendingUnlock(null);
-              }}
-            />
-          ) : (
-            <motion.div
-              key={shakeKey}
-              animate={error ? { x: [-8, 8, -6, 6, 0] } : {}}
-              transition={{ duration: 0.35 }}
-              className="glass-luxury rounded-3xl p-6 sm:p-8 relative overflow-hidden"
-            >
-              {/* Multi-step completion progress bar */}
-              <div className="mb-6">
-                <div className="flex justify-between font-mono text-[11px] text-yellow-200 mb-1.5">
-                  <span>ENTRY PROGRESS</span>
-                  <span>{formProgress}%</span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+          <AnimatePresence mode="wait">
+            {ticket ? (
+              <motion.div
+                key="ticket-revealed"
+                initial={{ opacity: 0, scale: 0.94, y: 20 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                className="glass-luxury relative overflow-hidden rounded-3xl border border-yellow-400/40 p-6 sm:p-8 space-y-6 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85),0_0_45px_-15px_rgba(255,215,0,0.3)]"
+              >
+                <div className="text-center">
                   <motion.div
-                    animate={{ width: `${formProgress}%` }}
-                    transition={{ duration: 0.3 }}
-                    className="h-full bg-gradient-to-r from-[#FFD700] via-pink-400 to-[#F5B301]"
-                  />
-                </div>
-              </div>
-
-              <div className="mb-6 text-center">
-                <h2 className="font-[family-name:var(--font-playfair)] text-2xl sm:text-3xl font-bold text-white">
-                  Claim Your Golden Coupon
-                </h2>
-                <p className="mt-1 text-xs text-slate-300">
-                  One entry per WhatsApp number &amp; email address.
-                </p>
-              </div>
-
-              {campaign && !campaign.registrationsOpen ? (
-                <div className="rounded-2xl border border-amber-400/40 bg-amber-950/30 p-6 text-center text-sm text-amber-200">
-                  Registrations are currently closed. Check your coupon or view draw results.
-                </div>
-              ) : (
-                <form onSubmit={handleRegister} className="space-y-4">
-                  {error && (
-                    <div className="rounded-xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-xs text-red-200">
-                      {error}
-                    </div>
-                  )}
-
-                  <input
-                    type="text"
-                    tabIndex={-1}
-                    autoComplete="off"
-                    value={form.websiteHoneypot}
-                    onChange={(e) => setForm({ ...form, websiteHoneypot: e.target.value })}
-                    className="hidden"
-                  />
-
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {[
-                      { key: "fullName" as const, label: "Full Name *", type: "text", ph: "Rahul Kumar", valid: filledSteps[0] },
-                      { key: "phone" as const, label: "WhatsApp Number *", type: "tel", ph: "+91 98200 11223", valid: filledSteps[1] },
-                      { key: "email" as const, label: "Email Address *", type: "email", ph: "you@example.com", valid: filledSteps[2] },
-                      { key: "city" as const, label: "City *", type: "text", ph: "Mumbai", valid: filledSteps[3] },
-                    ].map((f) => (
-                      <div key={f.key} className="relative">
-                        <label className="block text-xs font-mono text-slate-300 mb-1">{f.label}</label>
-                        <div className="relative">
-                          <input
-                            suppressHydrationWarning
-                            required
-                            type={f.type}
-                            placeholder={f.ph}
-                            value={form[f.key]}
-                            onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-                            className={inputClass}
-                          />
-                          {f.valid && (
-                            <Check className="absolute right-3 top-3.5 h-4 w-4 text-emerald-400" />
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="rounded-xl border border-yellow-400/20 bg-black/30 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-xs text-slate-300">
-                      <ShieldCheck className="h-4 w-4 text-yellow-300" />
-                      <span>
-                        Security Check: <strong className="text-white">{captcha.a} + {captcha.b}</strong> = ?
-                      </span>
-                    </div>
-                    <input
-                      suppressHydrationWarning
-                      required
-                      type="number"
-                      placeholder="Answer"
-                      value={captcha.answer}
-                      onChange={(e) => setCaptcha({ ...captcha, answer: e.target.value })}
-                      className="w-24 rounded-lg border border-yellow-400/30 bg-[#070b22] px-3 py-1.5 text-sm text-white text-center focus:outline-none"
-                    />
-                  </div>
-
-                  <label className="flex items-start gap-2.5 text-xs text-slate-300 cursor-pointer">
-                    <input
-                      suppressHydrationWarning
-                      type="checkbox"
-                      checked={form.acceptedTerms}
-                      onChange={(e) => setForm({ ...form, acceptedTerms: e.target.checked })}
-                      className="mt-0.5 h-4 w-4 accent-yellow-400"
-                    />
-                    <span>
-                      I accept the{" "}
-                      <Link href="/privacy" className="text-yellow-300 underline">
-                        Rules, Terms &amp; Privacy Policy
-                      </Link>
-                      .
-                    </span>
-                  </label>
-
-                  <button
-                    suppressHydrationWarning
-                    type="submit"
-                    disabled={submitting}
-                    className="btn-gold-shine w-full rounded-xl py-4 text-xs font-bold uppercase tracking-[0.2em]"
+                    initial={{ scale: 0, rotate: -45 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={{ type: "spring", stiffness: 260, damping: 18, delay: 0.1 }}
                   >
-                    {submitting ? "GENERATING GOLDEN TICKET..." : "GET MY LUCKY DRAW COUPON"}
-                  </button>
-                </form>
-              )}
-            </motion.div>
-          )}
+                    <CheckCircle2 className="mx-auto h-11 w-11 text-emerald-400 mb-2" />
+                  </motion.div>
+                  <h2 className="font-[family-name:var(--font-playfair)] text-3xl font-extrabold text-gold-shimmer">
+                    Welcome to New Year 2027!
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-300">
+                    {ticket.emailSent
+                      ? "Your golden ticket has been emailed. Download or share it below!"
+                      : "Save your golden ticket below or share it with friends!"}
+                  </p>
+                </div>
+                <CouponTicket
+                  couponNumber={ticket.couponNumber}
+                  fullName={ticket.fullName}
+                  city={ticket.city}
+                  campaignName={ticket.campaignName}
+                  drawDate={ticket.drawDate}
+                />
+              </motion.div>
+            ) : pendingUnlock ? (
+              <motion.div
+                key="pending-unlock"
+                initial={{ opacity: 0, y: 20, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -16, scale: 0.96 }}
+                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <WhatsAppUnlockStep
+                  playerId={pendingUnlock.playerId}
+                  fullName={pendingUnlock.fullName}
+                  initialShareCount={pendingUnlock.shareCount}
+                  shareTarget={pendingUnlock.shareTarget}
+                  onUnlocked={(couponNumber, emailSent) => {
+                    try {
+                      sessionStorage.removeItem("slrj_pending_player_id");
+                    } catch {
+                      // ignore
+                    }
+                    setTicket({
+                      couponNumber,
+                      fullName: pendingUnlock.fullName,
+                      city: pendingUnlock.city,
+                      drawDate: pendingUnlock.drawDate,
+                      campaignName: pendingUnlock.campaignName,
+                      emailSent,
+                    });
+                    setPendingUnlock(null);
+                  }}
+                />
+              </motion.div>
+            ) : (
+              <motion.div
+                key={`register-form-${shakeKey}`}
+                initial={{ opacity: 0, y: 32, scale: 0.97 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true, amount: 0.15 }}
+                animate={error ? { x: [-8, 8, -6, 6, 0], opacity: 1, y: 0, scale: 1 } : undefined}
+                exit={{ opacity: 0, scale: 0.96, y: -12 }}
+                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+                className="glass-luxury relative overflow-hidden rounded-3xl border border-yellow-400/25 p-6 sm:p-8 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85),0_0_40px_-16px_rgba(255,215,0,0.2)]"
+              >
+                {/* Top gold hairline */}
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-yellow-300/60 to-transparent"
+                />
+
+                {/* Animated Submit Overlay */}
+                <AnimatePresence>
+                  {submitting && (
+                    <motion.div
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#080d1c]/88 backdrop-blur-md p-6 text-center"
+                    >
+                      <div className="relative flex h-20 w-20 items-center justify-center">
+                        <motion.span
+                          animate={{ rotate: 360 }}
+                          transition={{ duration: 1.4, repeat: Infinity, ease: "linear" }}
+                          className="absolute inset-0 rounded-full border-2 border-yellow-400/20 border-t-[#FFD700]"
+                        />
+                        <motion.div
+                          animate={{ scale: [1, 1.12, 1] }}
+                          transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }}
+                          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFD700] to-[#F5B301] text-[#080d1c] shadow-[0_0_28px_rgba(255,215,0,0.65)]"
+                        >
+                          <Ticket className="h-6 w-6" />
+                        </motion.div>
+                      </div>
+                      <h3 className="mt-4 font-[family-name:var(--font-playfair)] text-xl font-bold text-gold-shimmer">
+                        Minting Your Golden Ticket...
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-300">
+                        Locking in your unique SLRJ-2027 entry number
+                      </p>
+                      <div className="mt-4 h-1.5 w-48 overflow-hidden rounded-full bg-white/10">
+                        <motion.div
+                          animate={{ x: ["-100%", "100%"] }}
+                          transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}
+                          className="h-full w-1/2 rounded-full bg-gradient-to-r from-transparent via-[#FFD700] to-transparent"
+                        />
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {/* Multi-step completion progress bar */}
+                <div className="mb-6">
+                  <div className="flex justify-between font-mono text-[11px] text-yellow-200 mb-1.5">
+                    <span>ENTRY PROGRESS</span>
+                    <motion.span
+                      key={formProgress}
+                      initial={{ scale: 1.2, color: "#FFD700" }}
+                      animate={{ scale: 1, color: "#fef08a" }}
+                      transition={{ duration: 0.2 }}
+                    >
+                      {formProgress}%
+                    </motion.span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden p-[1px]">
+                    <motion.div
+                      animate={{ width: `${formProgress}%` }}
+                      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                      className="h-full rounded-full bg-gradient-to-r from-[#FFD700] via-pink-400 to-[#F5B301] shadow-[0_0_12px_rgba(255,215,0,0.65)]"
+                    />
+                  </div>
+                </div>
+
+                <div className="mb-6 text-center">
+                  <h2 className="font-[family-name:var(--font-playfair)] text-2xl sm:text-3xl font-bold text-white">
+                    Claim Your Golden Coupon
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-300">
+                    One entry per WhatsApp number &amp; email address.
+                  </p>
+                </div>
+
+                {campaign && !campaign.registrationsOpen ? (
+                  <div className="rounded-2xl border border-amber-400/40 bg-amber-950/30 p-6 text-center text-sm text-amber-200">
+                    Registrations are currently closed. Check your coupon or view draw results.
+                  </div>
+                ) : (
+                  <form onSubmit={handleRegister} className="space-y-4">
+                    <AnimatePresence>
+                      {error && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          className="rounded-xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-xs text-red-200"
+                        >
+                          {error}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    <input
+                      type="text"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={form.websiteHoneypot}
+                      onChange={(e) => setForm({ ...form, websiteHoneypot: e.target.value })}
+                      className="hidden"
+                    />
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      {[
+                        { key: "fullName" as const, label: "Full Name *", type: "text", ph: "Rahul Kumar", valid: filledSteps[0] },
+                        { key: "phone" as const, label: "WhatsApp Number *", type: "tel", ph: "+91 98200 11223", valid: filledSteps[1] },
+                        { key: "email" as const, label: "Email Address *", type: "email", ph: "you@example.com", valid: filledSteps[2] },
+                        { key: "city" as const, label: "City *", type: "text", ph: "Mumbai", valid: filledSteps[3] },
+                      ].map((f, idx) => (
+                        <motion.div
+                          key={f.key}
+                          initial={{ opacity: 0, y: 14 }}
+                          whileInView={{ opacity: 1, y: 0 }}
+                          viewport={{ once: true }}
+                          transition={{ duration: 0.35, delay: idx * 0.06 }}
+                          className="relative"
+                        >
+                          <label className="block text-xs font-mono text-slate-300 mb-1">{f.label}</label>
+                          <div className="relative">
+                            <input
+                              suppressHydrationWarning
+                              required
+                              type={f.type}
+                              placeholder={f.ph}
+                              value={form[f.key]}
+                              onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+                              className={`${inputClass} ${
+                                f.valid ? "border-emerald-400/50 pr-9" : ""
+                              }`}
+                            />
+                            <AnimatePresence>
+                              {f.valid && (
+                                <motion.span
+                                  initial={{ scale: 0, rotate: -30, opacity: 0 }}
+                                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                                  exit={{ scale: 0, opacity: 0 }}
+                                  transition={{ type: "spring", stiffness: 320, damping: 20 }}
+                                  className="absolute right-3 top-3.5 text-emerald-400"
+                                >
+                                  <Check className="h-4 w-4" />
+                                </motion.span>
+                              )}
+                            </AnimatePresence>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </div>
+
+                    <motion.div
+                      initial={{ opacity: 0, y: 12 }}
+                      whileInView={{ opacity: 1, y: 0 }}
+                      viewport={{ once: true }}
+                      transition={{ duration: 0.35, delay: 0.25 }}
+                      className="rounded-xl border border-yellow-400/20 bg-black/30 p-3.5 flex flex-wrap items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-2 text-xs text-slate-300">
+                        <ShieldCheck className="h-4 w-4 text-yellow-300" />
+                        <span>
+                          Security Check: <strong className="text-white">{captcha.a} + {captcha.b}</strong> = ?
+                        </span>
+                      </div>
+                      <input
+                        suppressHydrationWarning
+                        required
+                        type="number"
+                        placeholder="Answer"
+                        value={captcha.answer}
+                        onChange={(e) => setCaptcha({ ...captcha, answer: e.target.value })}
+                        className="w-24 rounded-lg border border-yellow-400/30 bg-[#070b22] px-3 py-1.5 text-sm text-white text-center focus:border-yellow-400 focus:outline-none transition"
+                      />
+                    </motion.div>
+
+                    <label className="flex items-start gap-2.5 text-xs text-slate-300 cursor-pointer">
+                      <input
+                        suppressHydrationWarning
+                        type="checkbox"
+                        checked={form.acceptedTerms}
+                        onChange={(e) => setForm({ ...form, acceptedTerms: e.target.checked })}
+                        className="mt-0.5 h-4 w-4 accent-yellow-400"
+                      />
+                      <span>
+                        I accept the{" "}
+                        <Link href="/privacy" className="text-yellow-300 underline">
+                          Rules, Terms &amp; Privacy Policy
+                        </Link>
+                        .
+                      </span>
+                    </label>
+
+                    <motion.button
+                      suppressHydrationWarning
+                      whileHover={submitting ? undefined : { scale: 1.015, y: -1 }}
+                      whileTap={submitting ? undefined : { scale: 0.985 }}
+                      type="submit"
+                      disabled={submitting}
+                      className="btn-gold-shine inline-flex w-full items-center justify-center gap-2 rounded-xl py-4 text-xs font-bold uppercase tracking-[0.2em]"
+                    >
+                      {submitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>GENERATING GOLDEN TICKET...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-4 w-4" />
+                          <span>GET MY LUCKY DRAW COUPON</span>
+                        </>
+                      )}
+                    </motion.button>
+                  </form>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </section>
 
         {/* FAQ */}
