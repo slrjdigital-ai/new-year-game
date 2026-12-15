@@ -13,12 +13,12 @@ export function Navbar() {
       <Link
         href="/"
         aria-label="SLRJ Digital — Home"
-        className="inline-flex items-center rounded-2xl bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.22)_0%,transparent_74%)] px-2 py-1 transition-transform hover:scale-105 shrink-0"
+        className="inline-flex items-center rounded-2xl px-1 py-0.5 transition-transform hover:scale-105 shrink-0"
       >
         <img
           src="/slrj-logo.png"
           alt="SLRJ Digital — Official Brand Logo"
-          className="h-10 sm:h-14 w-auto object-contain brightness-125 contrast-110 drop-shadow-[0_0_14px_rgba(255,255,255,0.45)]"
+          className="h-14 sm:h-[72px] lg:h-20 w-auto object-contain brightness-95 drop-shadow-[0_4px_14px_rgba(0,0,0,0.5)]"
         />
       </Link>
 
