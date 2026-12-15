@@ -234,6 +234,11 @@ export default function HomePage() {
     }
   };
 
+  const winChancePct =
+    totalCoupons <= 3
+      ? 100
+      : Number(((3 / totalCoupons) * 100).toFixed(totalCoupons >= 300 ? 2 : 1));
+
   const formattedDrawDate = (() => {
     const dt = campaign?.drawDate ? new Date(campaign.drawDate) : new Date("2026-12-31T18:30:00.000Z");
     const datePart = new Intl.DateTimeFormat("en-IN", {
@@ -327,6 +332,20 @@ export default function HomePage() {
               <p className="mt-2.5 font-mono text-xs text-yellow-200/90">
                 Live draw on {formattedDrawDate}
               </p>
+              {!loadingCampaign && (
+                <div className="mt-3 inline-flex items-center justify-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-4 py-1.5 text-xs font-mono text-emerald-200 backdrop-blur-sm">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                  <span>
+                    Coupon Win Chance:{" "}
+                    <strong className="text-yellow-300 font-bold">{winChancePct}%</strong>{" "}
+                    <span className="text-slate-300">
+                      {totalCoupons === 0
+                        ? "(3 winners · Be the first to enter)"
+                        : `(3 winners from ${totalCoupons} ${totalCoupons === 1 ? "registration" : "registrations"})`}
+                    </span>
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Primary & Secondary CTAs */}
