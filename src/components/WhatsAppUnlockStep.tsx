@@ -29,7 +29,7 @@ export function WhatsAppUnlockStep({
 
     const origin = typeof window !== "undefined" ? window.location.origin : "https://slrjdigital.in";
     const msg = encodeURIComponent(
-      `🎉 Join the SLRJ Digital New Year 2027 Lucky Draw and win up to 75% OFF Website Development! Enter for ₹11 here: ${origin}`
+      `🎉 Join the SLRJ Digital New Year 2027 Lucky Draw and win up to 75% OFF Website Development! Register for free here: ${origin}`
     );
     window.open(`https://wa.me/?text=${msg}`, "_blank", "noopener,noreferrer");
 

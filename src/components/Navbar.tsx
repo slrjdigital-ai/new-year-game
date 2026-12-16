@@ -56,7 +56,7 @@ export function Navbar() {
           className="btn-gold-shine inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap"
         >
           <Sparkles className="h-3.5 w-3.5 shrink-0" />
-          <span>Register · ₹11</span>
+          <span>Register Free</span>
         </Link>
       </nav>
     </div>

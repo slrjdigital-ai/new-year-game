@@ -1,4 +1,3 @@
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -22,9 +21,6 @@ const registerSchema = z.object({
   captchaB: z.number().int(),
   captchaAnswer: z.number().int(),
   websiteHoneypot: z.string().optional().default(""),
-  razorpayOrderId: z.string().min(5, "Missing Razorpay order ID"),
-  razorpayPaymentId: z.string().min(5, "Missing Razorpay payment ID"),
-  razorpaySignature: z.string().min(10, "Missing Razorpay payment signature"),
 });
 
 export async function POST(req: Request) {
@@ -75,29 +71,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Verify Razorpay ₹11 payment signature
-    const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim();
-    if (!keySecret) {
-      return NextResponse.json(
-        { error: "Razorpay payment gateway is not configured." },
-        { status: 503 }
-      );
-    }
-
-    const expectedSig = crypto
-      .createHmac("sha256", keySecret)
-      .update(`${data.razorpayOrderId}|${data.razorpayPaymentId}`)
-      .digest("hex");
-
-    const sigBuf = Buffer.from(data.razorpaySignature, "utf8");
-    const expBuf = Buffer.from(expectedSig, "utf8");
-    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-      return NextResponse.json(
-        { error: "Payment signature verification failed. Please contact support if charged." },
-        { status: 400 }
-      );
-    }
-
     const cleanEmail = data.email.trim().toLowerCase();
     const cleanPhone = normalizePhone(data.phone);
     if (cleanPhone.length < 8) {
@@ -142,9 +115,7 @@ export async function POST(req: Request) {
           email: cleanEmail,
           city: sanitizeText(data.city, 100),
           acceptedTerms: true,
-          razorpayOrderId: data.razorpayOrderId,
-          razorpayPaymentId: data.razorpayPaymentId,
-          amountPaid: 11,
+          amountPaid: 0,
         },
         select: {
           id: true,

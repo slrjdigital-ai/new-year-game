@@ -212,7 +212,7 @@ export function Footer() {
                   Your Lucky Coupon Is Waiting
                 </h2>
                 <p className="text-sm text-slate-200">
-                  Entry fee is ₹11. Draw on{" "}
+                  Free entry. Draw on{" "}
                   <span className="font-semibold text-[#FFD700]">{formattedDrawDate}</span>.
                 </p>
               </div>
@@ -247,7 +247,7 @@ export function Footer() {
                   className="btn-gold-shine inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-full px-7 py-3 text-xs font-bold uppercase tracking-widest"
                 >
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  <span>Register Now · ₹11</span>
+                  <span>Register Now</span>
                 </Link>
               </div>
             </div>

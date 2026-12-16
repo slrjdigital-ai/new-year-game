@@ -45,7 +45,7 @@ export const GOLDEN_TICKET_FAQS: GoldenTicketFaqItem[] = [
     id: "entry-fee",
     question: "How much does registration cost?",
     answer:
-      "Registration is just ₹11 via Razorpay (UPI, cards, netbanking) with no hidden charges.",
+      "Registration is completely free with no entry fee or hidden charges.",
     icon: Ticket,
   },
   {

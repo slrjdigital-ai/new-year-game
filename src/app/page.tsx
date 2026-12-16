@@ -48,25 +48,6 @@ interface Campaign {
 
 const HEADLINE_LINE_1 = "Win Big This New Year";
 
-function loadRazorpayScript(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (typeof window === "undefined") {
-      resolve(false);
-      return;
-    }
-    if ((window as unknown as { Razorpay?: unknown }).Razorpay) {
-      resolve(true);
-      return;
-    }
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
-
 function AnimatedCount({ target }: { target: number }) {
   const [val, setVal] = useState(0);
   useEffect(() => {
@@ -216,7 +197,7 @@ export default function HomePage() {
     }
     setSubmitting(true);
     try {
-      const orderRes = await fetch("/api/razorpay/order", {
+      const res = await fetch("/api/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -226,105 +207,24 @@ export default function HomePage() {
           captchaAnswer: Number(captcha.answer),
         }),
       });
-      const orderJson = await orderRes.json();
-      if (!orderRes.ok) {
-        setError(orderJson.error || "Could not start ₹11 payment.");
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "Could not complete registration.");
         setShakeKey((k) => k + 1);
-        setSubmitting(false);
         return;
       }
-
-      const loaded = await loadRazorpayScript();
-      const RazorpayCtor = (
-        window as unknown as {
-          Razorpay?: new (opts: Record<string, unknown>) => {
-            open: () => void;
-            on: (event: string, cb: (res: { error?: { description?: string } }) => void) => void;
-          };
-        }
-      ).Razorpay;
-
-      if (!loaded || !RazorpayCtor) {
-        setError("Could not load Razorpay Checkout. Please check your connection and try again.");
-        setShakeKey((k) => k + 1);
-        setSubmitting(false);
-        return;
+      try {
+        localStorage.setItem("slrj_player_id", json.playerId);
+        sessionStorage.setItem("slrj_pending_player_id", json.playerId);
+      } catch {
+        // ignore
       }
-
-      const rzp = new RazorpayCtor({
-        key: orderJson.keyId,
-        amount: orderJson.amount,
-        currency: orderJson.currency,
-        name: "SLRJ Digital",
-        description: "New Year 2027 Lucky Draw Entry (₹11)",
-        order_id: orderJson.orderId,
-        prefill: {
-          name: form.fullName.trim(),
-          email: form.email.trim(),
-          contact: form.phone.trim(),
-        },
-        theme: {
-          color: "#FFD700",
-        },
-        handler: async (paymentRes: {
-          razorpay_order_id: string;
-          razorpay_payment_id: string;
-          razorpay_signature: string;
-        }) => {
-          try {
-            const res = await fetch("/api/register", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                ...form,
-                captchaA: captcha.a,
-                captchaB: captcha.b,
-                captchaAnswer: Number(captcha.answer),
-                razorpayOrderId: paymentRes.razorpay_order_id,
-                razorpayPaymentId: paymentRes.razorpay_payment_id,
-                razorpaySignature: paymentRes.razorpay_signature,
-              }),
-            });
-            const json = await res.json();
-            if (!res.ok) {
-              setError(json.error || "Could not complete registration.");
-              setShakeKey((k) => k + 1);
-              setSubmitting(false);
-              return;
-            }
-            try {
-              localStorage.setItem("slrj_player_id", json.playerId);
-              sessionStorage.setItem("slrj_pending_player_id", json.playerId);
-            } catch {
-              // ignore
-            }
-            setPendingUnlock(json);
-            setTotalCoupons((c) => c + 1);
-          } catch {
-            setError("Network error while verifying payment. Please try again.");
-            setShakeKey((k) => k + 1);
-          } finally {
-            setSubmitting(false);
-          }
-        },
-        modal: {
-          ondismiss: () => {
-            setSubmitting(false);
-            setError("Payment was cancelled. Complete the ₹11 payment to claim your coupon.");
-          },
-        },
-      });
-
-      rzp.on("payment.failed", (resp) => {
-        setSubmitting(false);
-        setError(resp?.error?.description || "Payment failed. Please try again.");
-        setShakeKey((k) => k + 1);
-      });
-
-      rzp.open();
+      setPendingUnlock(json);
+      setTotalCoupons((c) => c + 1);
     } catch {
       setError("Network error. Please try again.");
       setShakeKey((k) => k + 1);
+    } finally {
       setSubmitting(false);
     }
   };
@@ -468,7 +368,7 @@ export default function HomePage() {
                 onClick={handleHeroRegisterClick}
                 className="btn-gold-shine inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-8 py-3.5 text-xs font-bold uppercase tracking-widest"
               >
-                Register Now — ₹11
+                Register Now
                 <ArrowDown className="h-4 w-4" />
               </a>
               <Link
@@ -484,7 +384,7 @@ export default function HomePage() {
             <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 text-xs text-slate-300">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">
                 <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
-                ₹11 entry fee
+                Free entry
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">
                 <UserCheck className="h-3.5 w-3.5 text-yellow-300" />
@@ -580,7 +480,7 @@ export default function HomePage() {
               Three Steps to Your Golden Ticket
             </h2>
             <p className="text-sm text-slate-300">
-              Fast, secure ₹11 entry, and 100% transparent from registration to draw day.
+              Fast, free entry, and 100% transparent from registration to draw day.
             </p>
           </motion.div>
 
@@ -605,8 +505,8 @@ export default function HomePage() {
               {
                 step: "01",
                 icon: UserPlus,
-                title: "Register for ₹11",
-                desc: "Complete your details in 30 seconds and pay ₹11 securely via Razorpay.",
+                title: "Register for Free",
+                desc: "Complete your details in 30 seconds to enter the New Year 2027 Lucky Draw.",
                 accent: "from-yellow-400/25 via-amber-400/15 to-purple-500/20",
               },
               {
@@ -910,10 +810,10 @@ export default function HomePage() {
                         </motion.div>
                       </div>
                       <h3 className="mt-4 font-[family-name:var(--font-playfair)] text-xl font-bold text-gold-shimmer">
-                        Processing ₹11 Payment &amp; Ticket...
+                        Generating Your Golden Ticket...
                       </h3>
                       <p className="mt-1 text-xs text-slate-300">
-                        Complete the Razorpay checkout to lock in your SLRJ-2027 entry
+                        Locking in your SLRJ-2027 lucky draw entry
                       </p>
                       <div className="mt-4 h-1.5 w-48 overflow-hidden rounded-full bg-white/10">
                         <motion.div
@@ -950,7 +850,7 @@ export default function HomePage() {
 
                 <div className="mb-6 text-center">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FFD700]/45 bg-[#FFD700]/10 px-3 py-0.5 font-mono text-[11px] font-bold text-[#FFD700] mb-2">
-                    ENTRY FEE: ₹11 (UPI / CARD / NETBANKING)
+                    FREE ENTRY · NO PAYMENT REQUIRED
                   </span>
                   <h2 className="font-[family-name:var(--font-playfair)] text-2xl sm:text-3xl font-bold text-white">
                     Claim Your Golden Coupon
@@ -1086,12 +986,12 @@ export default function HomePage() {
                       {submitting ? (
                         <>
                           <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>OPENING RAZORPAY CHECKOUT...</span>
+                          <span>REGISTERING YOUR ENTRY...</span>
                         </>
                       ) : (
                         <>
                           <Sparkles className="h-4 w-4" />
-                          <span>PAY ₹11 &amp; GET LUCKY DRAW COUPON</span>
+                          <span>GET MY LUCKY DRAW COUPON</span>
                         </>
                       )}
                     </motion.button>

@@ -22,7 +22,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "SLRJ Digital – New Year 2027 Lucky Draw | Win Websites, UI/UX & AI",
   description:
-    "Win Big This New Year 2027 with SLRJ Digital (slrjdigital.in). Enter for ₹11 and claim your golden coupon ticket.",
+    "Win Big This New Year 2027 with SLRJ Digital (slrjdigital.in). Register for free and claim your golden coupon ticket.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
