@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { SiteBackground } from "@/components/SiteBackground";
 
 export function GlobalUXLayer({ children }: { children: React.ReactNode }) {
   const [pos, setPos] = useState({ x: -200, y: -200 });
@@ -18,6 +19,8 @@ export function GlobalUXLayer({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <SiteBackground />
+
       {/* Custom Animated Cursor Glow (Desktop only) */}
       {!reduced && (
         <div
@@ -31,7 +34,7 @@ export function GlobalUXLayer({ children }: { children: React.ReactNode }) {
         />
       )}
 
-      {children}
+      <div className="relative z-10">{children}</div>
     </>
   );
 }

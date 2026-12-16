@@ -20,9 +20,24 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SLRJ Digital – New Year 2027 Lucky Draw | Win Websites, UI/UX & AI",
+  metadataBase: new URL("https://offer.slrjdigital.in"),
+  title: "SLRJ Digital — New Year 2027 Website Launch Offers | Up to 50% OFF",
   description:
-    "Win Big This New Year 2027 with SLRJ Digital (slrjdigital.in). Register for free and claim your golden coupon ticket.",
+    "New Year. New Website. New Customers. Three New Year launch offers (50%, 35%, 25% off + free maintenance) for the first 3 confirmed business websites in Andhra Pradesh & Telangana.",
+  openGraph: {
+    title: "SLRJ Digital — New Year 2027 Website Launch Offers",
+    description:
+      "Gold (50% off), Silver (35% off), and Bronze (25% off) launch offers + free maintenance. Base price starts at ₹9,999.",
+    url: "https://offer.slrjdigital.in",
+    siteName: "SLRJ Digital",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "SLRJ Digital — New Year 2027 Website Launch Offers",
+    description:
+      "Three New Year launch offers (up to 50% off + free maintenance) starting at ₹9,999.",
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

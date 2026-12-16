@@ -19,30 +19,45 @@
 
 html,
 body {
-  background-color: #080d1c;
+  background-color: #050814;
   color: #f5f6fa;
   font-family: var(--font-outfit), system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
   scroll-behavior: smooth;
 }
 
-/* SLRJ Digital brand gradient (#080D1C -> #011842 -> #3F0250) with subtle animation */
+/* SLRJ Digital brand backdrop */
 .bg-luxury-shift {
-  background:
-    radial-gradient(circle at 15% 15%, rgba(166, 61, 255, 0.22), transparent 44%),
-    radial-gradient(circle at 85% 22%, rgba(54, 125, 245, 0.18), transparent 42%),
-    radial-gradient(circle at 50% 85%, rgba(133, 0, 168, 0.18), transparent 48%),
-    linear-gradient(135deg, #080d1c 0%, #011842 52%, #0b0d14 100%);
-  background-size: 160% 160%;
-  animation: luxuryShift 16s ease-in-out infinite alternate;
+  background-color: #050814;
 }
 
-@keyframes luxuryShift {
+@media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .aurora-orb-gold {
+    animation: auroraFloatA 16s ease-in-out infinite alternate;
+  }
+  .aurora-orb-purple {
+    animation: auroraFloatB 20s ease-in-out infinite alternate;
+  }
+  .aurora-orb-cobalt {
+    animation: auroraFloatA 22s ease-in-out infinite alternate-reverse;
+  }
+}
+
+@keyframes auroraFloatA {
   0% {
-    background-position: 0% 0%;
+    transform: translate3d(0, 0, 0) scale(1);
   }
   100% {
-    background-position: 100% 100%;
+    transform: translate3d(28px, 22px, 0) scale(1.08);
+  }
+}
+
+@keyframes auroraFloatB {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(-24px, 30px, 0) scale(1.1);
   }
 }
 
@@ -145,6 +160,52 @@ body {
   }
   50% {
     transform: translateX(4px);
+  }
+}
+
+/* Animated border light for the registration form box */
+.border-light-wrap {
+  position: relative;
+  border-radius: 1.5rem;
+  padding: 2px;
+  overflow: hidden;
+  box-shadow:
+    0 28px 70px -18px rgba(0, 0, 0, 0.9),
+    0 0 42px -12px rgba(255, 215, 0, 0.3);
+}
+
+.border-light-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -120%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(255, 215, 0, 0.18) 60deg,
+    #ffd700 110deg,
+    #fff7cc 130deg,
+    #f5b301 150deg,
+    rgba(192, 132, 252, 0.45) 185deg,
+    transparent 230deg,
+    transparent 360deg
+  );
+  animation: borderSpin 5.5s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .border-light-wrap::before {
+    animation: none;
+    background: linear-gradient(135deg, rgba(255, 215, 0, 0.65), rgba(192, 132, 252, 0.45));
+  }
+}
+
+@keyframes borderSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
   }
 }
 

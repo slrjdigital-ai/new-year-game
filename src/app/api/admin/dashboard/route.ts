@@ -86,8 +86,13 @@ export async function GET(req: Request) {
       .sort((a, b) => b[1] - a[1])
       .map(([city, count]) => ({ city, count }));
 
+    const eligibleFreeCount = players.filter(
+      (p) => p.amountPaid === 0 && p.coupon?.status === "ACTIVE" && p.coupon?.isUnlocked
+    ).length;
+
     return NextResponse.json({
       totalRegistrations: players.length,
+      eligibleFreeCount,
       registrationsPerDay,
       cityBreakdown,
       players: filteredPlayers,

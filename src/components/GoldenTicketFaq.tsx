@@ -5,30 +5,22 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
-  Award,
-  Bell,
-  Calendar,
+  Clock,
   Gift,
+  MapPin,
   MessageCircle,
   RotateCcw,
   ShieldCheck,
-  Ticket,
-  Trophy,
-  UserCheck,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
-
-export interface FaqCampaignContext {
-  formattedDrawDate: string;
-  prizeFirst: string;
-  prizeSecond: string;
-  prizeThird: string;
-}
+import { OFFER_CONFIG } from "@/lib/offerConfig";
+import { trackEvent } from "@/lib/track";
 
 export interface GoldenTicketFaqItem {
   id: string;
   question: string;
-  answer: string | ((ctx: FaqCampaignContext) => string);
+  answer: string;
   icon: LucideIcon;
   link?: {
     label: string;
@@ -36,103 +28,60 @@ export interface GoldenTicketFaqItem {
   };
 }
 
-/**
- * Editable FAQ items for the Golden Ticket flip-card section.
- * Edit questions, icons, answers, or links from this single array.
- */
 export const GOLDEN_TICKET_FAQS: GoldenTicketFaqItem[] = [
   {
-    id: "entry-fee",
-    question: "How much does registration cost?",
+    id: "cost",
+    question: "Is claiming the golden ticket really free?",
     answer:
-      "Registration is completely free with no entry fee or hidden charges.",
-    icon: Ticket,
-  },
-  {
-    id: "single-entry",
-    question: "Can I register more than once?",
-    answer: "No. Each phone number and email gets one entry, to keep the draw fair.",
-    icon: UserCheck,
-  },
-  {
-    id: "winner-selection",
-    question: "How are the 3 winners selected?",
-    answer:
-      "On draw day, 3 different coupon numbers are picked at random using a secure random method, and every coupon has an equal chance.",
-    icon: Trophy,
-  },
-  {
-    id: "winner-notification",
-    question: "How will I know if I won?",
-    answer:
-      "Results are published on the Results page, and winners are contacted on the phone number and email they registered with.",
-    icon: Bell,
-    link: {
-      label: "View Results Page",
-      href: "/results",
-    },
-  },
-  {
-    id: "draw-schedule",
-    question: "When is the draw?",
-    answer: (ctx) =>
-      `The lucky draw takes place on ${ctx.formattedDrawDate}, matching the live countdown above.`,
-    icon: Calendar,
-  },
-  {
-    id: "prizes",
-    question: "What are the prizes?",
-    answer: (ctx) =>
-      `1st Prize: ${ctx.prizeFirst} • 2nd Prize: ${ctx.prizeSecond} • 3rd Prize: ${ctx.prizeThird}.`,
+      "Yes, 100% free. There is no registration fee or payment required to claim your golden ticket and book your consultation.",
     icon: Gift,
   },
   {
-    id: "data-safety",
-    question: "Is my data safe?",
-    answer: "We only use your details for this campaign and never sell or share them.",
+    id: "offer-deal",
+    question: "What are the New Year 2027 launch offers?",
+    answer: `Three launch offers for 3 winners: 1st Gold Launch (50% off + 3 months free maintenance), 2nd Silver Growth (35% off + 2 months free maintenance), and 3rd Bronze Start (25% off + 1 month free maintenance). Base price starts at ₹${OFFER_CONFIG.startingPriceInr}.`,
+    icon: Sparkles,
+  },
+  {
+    id: "schedule",
+    question: "How does the ticket number draw work?",
+    answer: `After registering between ${OFFER_CONFIG.registrationWindowDisplay}, you get a ticket with a unique number. On ${OFFER_CONFIG.drawDateDisplay}, 3 random tickets are selected for 1st, 2nd, and 3rd places, and winners are announced on ${OFFER_CONFIG.announcementDisplay}.`,
+    icon: Clock,
+  },
+  {
+    id: "included-excluded",
+    question: "What is included and what is extra?",
+    answer:
+      "Included: custom mobile-first design, responsive layout, WhatsApp & enquiry form, basic SEO, SSL/deployment, and free maintenance per tier. Domain, hosting, paid software licences, and third-party API fees are extra.",
     icon: ShieldCheck,
     link: {
-      label: "Read Privacy Policy",
-      href: "/privacy",
+      label: "Read Terms & Conditions",
+      href: "/terms",
     },
   },
   {
-    id: "claim-prize",
-    question: "How do I claim my prize?",
-    answer: "Winners are contacted within 48 hours and must reply to confirm.",
-    icon: Award,
-    link: {
-      label: "Read Terms & Rules",
-      href: "/privacy",
-    },
+    id: "region",
+    question: "Do you work with businesses in AP & Telangana?",
+    answer:
+      "Yes! This New Year 2027 offer is tailored for small businesses across Andhra Pradesh and Telangana so you get close, direct support.",
+    icon: MapPin,
+  },
+  {
+    id: "after-claim",
+    question: "What happens after winners are declared?",
+    answer:
+      "After declaring the winners on 1 January 2027 at 10:40 AM IST, the SLRJ Digital team will contact them by call and email. If interested, we proceed to collaborate on building their business website.",
+    icon: MessageCircle,
   },
 ];
 
-const WHATSAPP_FAQ_URL =
-  "https://wa.me/?text=Hi%20SLRJ%20Digital!%20I%20still%20have%20a%20question%20about%20the%20New%20Year%202027%20Lucky%20Draw.";
+const WHATSAPP_FAQ_URL = `https://wa.me/${OFFER_CONFIG.whatsappDigits}?text=${encodeURIComponent(
+  "Hi SLRJ Digital! I still have a question about the New Year 2027 25% OFF website offer."
+)}`;
 
-interface GoldenTicketFaqProps {
-  formattedDrawDate: string;
-  prizeFirst?: string | null;
-  prizeSecond?: string | null;
-  prizeThird?: string | null;
-}
-
-export function GoldenTicketFaq({
-  formattedDrawDate,
-  prizeFirst,
-  prizeSecond,
-  prizeThird,
-}: GoldenTicketFaqProps) {
+export function GoldenTicketFaq() {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const prefersReducedMotion = useReducedMotion();
-
-  const campaignContext: FaqCampaignContext = {
-    formattedDrawDate,
-    prizeFirst: prizeFirst || "75% Discount on Website Development",
-    prizeSecond: prizeSecond || "50% Discount on Website Development",
-    prizeThird: prizeThird || "25% Discount on Website Development",
-  };
 
   const handleToggle = (idx: number) => {
     setOpenIndex((prev) => (prev === idx ? null : idx));
@@ -146,16 +95,14 @@ export function GoldenTicketFaq({
           Got Questions? We&apos;ve Got Answers
         </h2>
         <p className="text-sm text-slate-300">
-          Everything you need to know before you enter.
+          Everything you need to know before claiming your golden ticket.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:auto-rows-fr">
         {GOLDEN_TICKET_FAQS.map((item, idx) => {
           const isOpen = openIndex === idx;
           const Icon = item.icon;
-          const answerText =
-            typeof item.answer === "function" ? item.answer(campaignContext) : item.answer;
 
           return (
             <motion.div
@@ -168,11 +115,11 @@ export function GoldenTicketFaq({
                   ? { duration: 0.2 }
                   : { duration: 0.45, delay: idx * 0.06, ease: [0.22, 1, 0.36, 1] }
               }
-              className="group relative [perspective:1200px]"
+              className="group relative h-full [perspective:1200px]"
             >
-              {/* 3D Flipper Container (uses CSS grid stacking so height expands naturally for long answers) */}
+              {/* 3D Flipper Container */}
               <div
-                className={`relative grid grid-cols-1 grid-rows-1 min-h-[140px] w-full transition-transform duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                className={`relative grid grid-cols-1 grid-rows-1 h-full min-h-[185px] w-full transition-transform duration-[600ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                   prefersReducedMotion
                     ? ""
                     : "[transform-style:preserve-3d] md:group-hover:-translate-y-1 md:group-hover:[transform:translateY(-4px)_rotateX(3deg)_rotateY(-2deg)]"
@@ -182,7 +129,6 @@ export function GoldenTicketFaq({
                     : ""
                 }`}
               >
-                {/* Interactive Card Button (covers the full ticket; sibling Link sits above when flipped) */}
                 <button
                   type="button"
                   onClick={() => handleToggle(idx)}
@@ -194,7 +140,7 @@ export function GoldenTicketFaq({
                 {/* FRONT FACE: Bright Gold Gradient Ticket */}
                 <div
                   aria-hidden={isOpen}
-                  className={`col-start-1 row-start-1 pointer-events-none relative flex min-h-[140px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#FFD700] to-[#F5B301] px-6 py-4 text-[#080d1c] shadow-[0_14px_34px_-12px_rgba(255,215,0,0.45)] ring-1 ring-[#fff3b0]/70 transition-opacity duration-300 ${
+                  className={`col-start-1 row-start-1 pointer-events-none relative flex h-full min-h-[185px] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-[#FFD700] to-[#F5B301] px-6 py-4 text-[#080d1c] shadow-[0_14px_34px_-12px_rgba(255,215,0,0.45)] ring-1 ring-[#fff3b0]/70 transition-opacity duration-300 ${
                     prefersReducedMotion
                       ? isOpen
                         ? "opacity-0"
@@ -202,7 +148,6 @@ export function GoldenTicketFaq({
                       : "[backface-visibility:hidden] [-webkit-backface-visibility:hidden]"
                   }`}
                 >
-                  {/* Hover Shine Sweep */}
                   {!prefersReducedMotion && (
                     <span
                       aria-hidden="true"
@@ -210,7 +155,7 @@ export function GoldenTicketFaq({
                     />
                   )}
 
-                  {/* Left & Right Perforated Notches */}
+                  {/* Left & Right Perforated Ticket Notches */}
                   <span
                     aria-hidden="true"
                     className="absolute -left-2.5 bottom-[34px] h-5 w-5 rounded-full bg-[#080d1c] shadow-[inset_-1px_0_0_rgba(255,243,176,0.45)]"
@@ -220,7 +165,6 @@ export function GoldenTicketFaq({
                     className="absolute -right-2.5 bottom-[34px] h-5 w-5 rounded-full bg-[#080d1c] shadow-[inset_1px_0_0_rgba(255,243,176,0.45)]"
                   />
 
-                  {/* Top Content: Icon + Question */}
                   <div className="relative flex items-start gap-3.5 pt-0.5">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#080d1c]/10 text-[#080d1c] ring-1 ring-[#080d1c]/15">
                       <Icon className="h-5 w-5" aria-hidden="true" />
@@ -230,7 +174,6 @@ export function GoldenTicketFaq({
                     </h3>
                   </div>
 
-                  {/* Dashed Ticket Divider + Tap to Reveal Hint */}
                   <div className="relative mt-3 border-t border-dashed border-[#080d1c]/30 pt-2.5 flex items-center justify-between text-xs font-semibold tracking-wide text-[#080d1c]/85">
                     <span className="font-mono text-[10px] uppercase tracking-widest text-[#080d1c]/65">
                       Golden Ticket #{String(idx + 1).padStart(2, "0")}
@@ -250,7 +193,7 @@ export function GoldenTicketFaq({
                 {/* BACK FACE: Midnight Navy Glass Card with Gold Border */}
                 <div
                   aria-hidden={!isOpen}
-                  className={`col-start-1 row-start-1 pointer-events-none relative flex min-h-[140px] flex-col justify-between overflow-hidden rounded-2xl border border-[#FFD700]/55 bg-[#080d1c]/90 px-6 py-4 text-white backdrop-blur-md shadow-[0_18px_40px_-14px_rgba(0,0,0,0.85)] transition-opacity duration-300 ${
+                  className={`col-start-1 row-start-1 pointer-events-none relative flex h-full min-h-[185px] flex-col justify-between overflow-hidden rounded-2xl border border-[#FFD700]/55 bg-[#080d1c]/90 px-6 py-4 text-white backdrop-blur-md shadow-[0_18px_40px_-14px_rgba(0,0,0,0.85)] transition-opacity duration-300 ${
                     prefersReducedMotion
                       ? isOpen
                         ? "opacity-100"
@@ -258,7 +201,6 @@ export function GoldenTicketFaq({
                       : "[backface-visibility:hidden] [-webkit-backface-visibility:hidden] [transform:rotateY(180deg)]"
                   }`}
                 >
-                  {/* Left & Right Perforated Notches on Back */}
                   <span
                     aria-hidden="true"
                     className="absolute -left-2.5 bottom-[34px] h-5 w-5 rounded-full bg-[#080d1c] ring-1 ring-[#FFD700]/40"
@@ -272,9 +214,7 @@ export function GoldenTicketFaq({
                     <p className="text-[11px] font-mono uppercase tracking-wider text-[#FFD700]/80">
                       {item.question}
                     </p>
-                    <p className="text-sm leading-relaxed text-white">
-                      {answerText}
-                    </p>
+                    <p className="text-sm leading-relaxed text-white">{item.answer}</p>
                   </div>
 
                   <div className="mt-3 flex items-center justify-between border-t border-dashed border-[#FFD700]/25 pt-2.5">
@@ -307,6 +247,7 @@ export function GoldenTicketFaq({
           href={WHATSAPP_FAQ_URL}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={() => trackEvent("whatsapp_click", "faq_still_have_question", "faq")}
           className="btn-gold-shine inline-flex items-center justify-center gap-2 rounded-full px-7 py-3.5 text-sm font-bold tracking-wide"
         >
           <MessageCircle className="h-4 w-4" aria-hidden="true" />

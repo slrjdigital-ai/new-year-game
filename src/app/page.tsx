@@ -1,1017 +1,910 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "framer-motion";
-import confetti from "canvas-confetti";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowDown,
-  Award,
+  Bot,
+  Calendar,
   Check,
   CheckCircle2,
-  Clock,
+  Code2,
   Gift,
   Loader2,
+  MapPin,
+  MessageCircle,
+  Palette,
+  RefreshCw,
+  Rocket,
   ShieldCheck,
   Sparkles,
   Ticket,
-  Trophy,
-  UserCheck,
-  UserPlus,
+  Users,
+  Wrench,
+  XCircle,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
 import { FireworksCanvas } from "@/components/FireworksCanvas";
 import { CountdownTimer } from "@/components/CountdownTimer";
 import { CouponTicket } from "@/components/CouponTicket";
-import { WhatsAppUnlockStep } from "@/components/WhatsAppUnlockStep";
-import { WinnersRevealStage } from "@/components/WinnersRevealStage";
 import { GoldenTicketFaq } from "@/components/GoldenTicketFaq";
+import { Footer } from "@/components/Footer";
+import { OFFER_CONFIG } from "@/lib/offerConfig";
+import { trackEvent } from "@/lib/track";
 
-const LuckyDrawBallMachine = dynamic(
-  () => import("@/components/LuckyDrawBallMachine").then((m) => m.LuckyDrawBallMachine),
-  { ssr: false, loading: () => <div className="mx-auto h-[290px] w-[260px]" /> }
-);
-
-interface Campaign {
-  campaignName: string;
-  tagline: string;
-  drawDate: string;
-  prizeFirst: string;
-  prizeSecond: string;
-  prizeThird: string;
-  registrationsOpen: boolean;
-  drawCompleted: boolean;
-  resultsPublished: boolean;
+interface ClaimedTicket {
+  playerId: string;
+  fullName: string;
+  businessType: string;
+  city: string;
+  offerCode: string;
 }
 
-const HEADLINE_LINE_1 = "Win Big This New Year";
+const SERVICES = [
+  {
+    title: "Website Development",
+    desc: "Fast, mobile-first business websites built to bring real WhatsApp and form enquiries from your local customers.",
+    icon: Code2,
+  },
+  {
+    title: "Maintenance and Support",
+    desc: "Regular updates, speed checks, backups, and quick fixes so your website stays secure and running smoothly.",
+    icon: Wrench,
+  },
+  {
+    title: "UI/UX Design",
+    desc: "Clean, easy-to-use interfaces that look trustworthy on both budget smartphones and desktop screens.",
+    icon: Palette,
+  },
+  {
+    title: "AI Solutions",
+    desc: "Practical AI chat assistants and workflow automation tailored to answer customer questions and save your team time.",
+    icon: Bot,
+  },
+];
 
-function AnimatedCount({ target }: { target: number }) {
-  const [val, setVal] = useState(0);
-  useEffect(() => {
-    let raf = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / 900);
-      setVal(Math.round(target * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target]);
-  return <span>{val.toLocaleString()}</span>;
+type CaptchaOp = "add" | "sub" | "mul_add" | "mul_sub";
+
+interface CaptchaChallenge {
+  a: number;
+  b: number;
+  c: number;
+  op: CaptchaOp;
+  prompt: string;
+  expected: number;
+  answer: string;
+}
+
+function generateHardCaptcha(): CaptchaChallenge {
+  const mode = Math.floor(Math.random() * 4);
+  if (mode === 0) {
+    const a = Math.floor(Math.random() * 35) + 15; // 15..49
+    const b = Math.floor(Math.random() * 26) + 14; // 14..39
+    return { a, b, c: 0, op: "add", prompt: `${a} + ${b}`, expected: a + b, answer: "" };
+  }
+  if (mode === 1) {
+    const a = Math.floor(Math.random() * 45) + 45; // 45..89
+    const b = Math.floor(Math.random() * 23) + 16; // 16..38
+    return { a, b, c: 0, op: "sub", prompt: `${a} − ${b}`, expected: a - b, answer: "" };
+  }
+  if (mode === 2) {
+    const a = Math.floor(Math.random() * 8) + 5; // 5..12
+    const b = Math.floor(Math.random() * 7) + 3; // 3..9
+    const c = Math.floor(Math.random() * 15) + 5; // 5..19
+    return { a, b, c, op: "mul_add", prompt: `${a} × ${b} + ${c}`, expected: a * b + c, answer: "" };
+  }
+  const a = Math.floor(Math.random() * 8) + 5; // 5..12
+  const b = Math.floor(Math.random() * 6) + 4; // 4..9
+  const c = Math.floor(Math.random() * 12) + 3; // 3..14
+  return { a, b, c, op: "mul_sub", prompt: `${a} × ${b} − ${c}`, expected: a * b - c, answer: "" };
 }
 
 export default function HomePage() {
-  const [campaign, setCampaign] = useState<Campaign | null>(null);
-  const [totalCoupons, setTotalCoupons] = useState(0);
-  const [loadingCampaign, setLoadingCampaign] = useState(true);
+  const prefersReducedMotion = Boolean(useReducedMotion());
 
   const [form, setForm] = useState({
     fullName: "",
     phone: "",
-    email: "",
+    businessType: "",
     city: "",
     acceptedTerms: false,
     websiteHoneypot: "",
   });
-  const [captcha, setCaptcha] = useState({ a: 4, b: 3, answer: "" });
+  const [captcha, setCaptcha] = useState<CaptchaChallenge>({
+    a: 8,
+    b: 7,
+    c: 9,
+    op: "mul_add",
+    prompt: "8 × 7 + 9",
+    expected: 65,
+    answer: "",
+  });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [shakeKey, setShakeKey] = useState(0);
-  const [pendingUnlock, setPendingUnlock] = useState<{
-    playerId: string;
-    fullName: string;
-    city: string;
-    campaignName: string;
-    drawDate: string;
-    shareCount: number;
-    shareTarget: number;
-  } | null>(null);
-  const [ticket, setTicket] = useState<{
-    couponNumber: string;
-    fullName: string;
-    city: string;
-    drawDate: string;
-    campaignName: string;
-    emailSent: boolean;
-  } | null>(null);
-  const [timeEnded, setTimeEnded] = useState(false);
-  const [previewDrawMode, setPreviewDrawMode] = useState(false);
+  const [claimed, setClaimed] = useState<ClaimedTicket | null>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const pMode = params.get("preview");
-    if (pMode === "expired") setTimeEnded(true);
-    if (pMode === "draw") {
-      setTimeEnded(true);
-      setPreviewDrawMode(true);
-    }
-
-    setCaptcha({
-      a: Math.floor(Math.random() * 8) + 2,
-      b: Math.floor(Math.random() * 8) + 1,
-      answer: "",
-    });
-    fetch("/api/campaign")
-      .then((r) => r.json())
-      .then((d) => {
-        setCampaign(d.campaign);
-        setTotalCoupons(d.totalCoupons || 0);
-        if (d.campaign?.drawDate && Date.now() >= new Date(d.campaign.drawDate).getTime()) {
-          setTimeEnded(true);
-        }
-      })
-      .finally(() => setLoadingCampaign(false));
-
-    try {
-      const savedId =
-        localStorage.getItem("slrj_player_id") ||
-        sessionStorage.getItem("slrj_pending_player_id");
-      if (savedId) {
-        fetch(`/api/coupon/share?playerId=${encodeURIComponent(savedId)}`)
-          .then((r) => {
-            if (r.status === 404) {
-              try {
-                localStorage.removeItem("slrj_player_id");
-                sessionStorage.removeItem("slrj_pending_player_id");
-              } catch {
-                // ignore
-              }
-              return null;
-            }
-            return r.ok ? r.json() : null;
-          })
-          .then((s) => {
-            if (!s) return;
-            if (s.isUnlocked && s.couponNumber) {
-              setTicket({
-                couponNumber: s.couponNumber,
-                fullName: s.fullName,
-                city: s.city,
-                drawDate: s.drawDate,
-                campaignName: s.campaignName,
-                emailSent: true,
-              });
-            } else {
-              setPendingUnlock(s);
-            }
-          })
-          .catch(() => {});
-      }
-    } catch {
-      // ignore
-    }
+    setCaptcha(generateHardCaptcha());
   }, []);
 
-  const filledSteps = [
-    form.fullName.trim().length >= 2,
-    /^[+\d\s()-]{8,20}$/.test(form.phone.trim()),
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()),
-    form.city.trim().length >= 2,
-    Number(captcha.answer) === captcha.a + captcha.b,
-    form.acceptedTerms,
-  ];
-  const formProgress = Math.round((filledSteps.filter(Boolean).length / filledSteps.length) * 100);
+  const isCaptchaCorrect =
+    captcha.answer.trim() !== "" && Number(captcha.answer) === captcha.expected;
 
-  const handleHeroRegisterClick = () => {
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      confetti({
-        particleCount: 28,
-        spread: 55,
-        origin: { y: 0.72 },
-        colors: ["#FFD700", "#F5B301", "#FFFFFF"],
-      });
-    }
-  };
-
-  const handleRegister = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     if (!form.acceptedTerms) {
-      setError("Please accept the campaign terms & privacy policy.");
-      setShakeKey((k) => k + 1);
+      setError("Please tick the box to agree to our Terms and Privacy Policy.");
+      return;
+    }
+    if (!isCaptchaCorrect) {
+      setError("Please enter the correct answer for the Security Check.");
       return;
     }
     setSubmitting(true);
+
     try {
-      const res = await fetch("/api/register", {
+      const res = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
           captchaA: captcha.a,
           captchaB: captcha.b,
+          captchaC: captcha.c,
+          captchaOp: captcha.op,
           captchaAnswer: Number(captcha.answer),
         }),
       });
       const json = await res.json();
+
       if (!res.ok) {
-        setError(json.error || "Could not complete registration.");
-        setShakeKey((k) => k + 1);
+        setError(json.error || "Could not claim your ticket. Please check your details.");
         return;
       }
-      try {
-        localStorage.setItem("slrj_player_id", json.playerId);
-        sessionStorage.setItem("slrj_pending_player_id", json.playerId);
-      } catch {
-        // ignore
-      }
-      setPendingUnlock(json);
-      setTotalCoupons((c) => c + 1);
+
+      trackEvent("form_submit", form.businessType.trim(), form.city.trim());
+      setClaimed({
+        playerId: json.playerId,
+        fullName: json.fullName,
+        businessType: json.businessType,
+        city: json.city,
+        offerCode: json.offerCode,
+      });
     } catch {
-      setError("Network error. Please try again.");
-      setShakeKey((k) => k + 1);
+      setError("Network error. Please try again or message us on WhatsApp.");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const winChancePct =
-    totalCoupons <= 3
-      ? 100
-      : Number(((3 / totalCoupons) * 100).toFixed(totalCoupons >= 300 ? 2 : 1));
-
-  const formattedDrawDate = (() => {
-    const dt = campaign?.drawDate ? new Date(campaign.drawDate) : new Date("2026-12-31T18:30:00.000Z");
-    const datePart = new Intl.DateTimeFormat("en-IN", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      timeZone: "Asia/Kolkata",
-    }).format(dt);
-    const timePart = new Intl.DateTimeFormat("en-IN", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-      timeZone: "Asia/Kolkata",
-    })
-      .format(dt)
-      .toUpperCase();
-    return `${datePart} at ${timePart} IST`;
-  })();
+  const scrollMotion = prefersReducedMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 20 },
+        whileInView: { opacity: 1, y: 0 },
+        viewport: { once: true, amount: 0.2 },
+        transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] as const },
+      };
 
   const inputClass =
     "w-full rounded-xl border border-yellow-400/20 bg-[#070b22]/85 px-4 py-3 text-base sm:text-sm text-white placeholder-slate-500 focus:border-yellow-400 focus:ring-2 focus:ring-yellow-400/20 focus:outline-none transition";
 
-  // Live check so as soon as countdown hits 0, page switches to Winners Reveal Stage
-  useEffect(() => {
-    if (!campaign?.drawDate || timeEnded) return;
-    const target = new Date(campaign.drawDate).getTime();
-    const id = setInterval(() => {
-      if (Date.now() >= target) setTimeEnded(true);
-    }, 1000);
-    return () => clearInterval(id);
-  }, [campaign?.drawDate, timeEnded]);
-
   return (
     <div className="relative min-h-screen flex flex-col">
-      <FireworksCanvas />
-      <Navbar />
-
-      {timeEnded ? (
-        <main className="relative z-10 flex-1 flex items-center justify-center py-8">
-          <WinnersRevealStage forcePreviewDraw={previewDrawMode} />
-        </main>
-      ) : (
       <main className="relative z-10 flex-1">
-        {/* HERO SECTION */}
-        <section className="relative mx-auto max-w-5xl min-h-[calc(100svh-80px)] flex flex-col justify-center items-center text-center px-4 py-6 sm:px-6 overflow-hidden">
-          {/* Ambient Luxury Radial Spotlight */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[54%] h-[420px] w-[640px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,215,0,0.13)_0%,rgba(166,61,255,0.10)_42%,transparent_72%)] blur-2xl"
-          />
+        {/* 1. HERO SECTION */}
+        <section className="relative flex flex-col justify-between px-4 pt-3 pb-8 sm:px-6 overflow-hidden">
+          <div className="pointer-events-none absolute inset-0 z-0 opacity-80">
+            <FireworksCanvas />
+          </div>
 
-          <div className="relative z-10 w-full flex flex-col items-center">
+          <Navbar />
+
+          <div className="relative z-10 mx-auto max-w-4xl text-center flex flex-col items-center pt-5 pb-4 sm:pt-7 sm:pb-6">
             <motion.div
-              initial={{ opacity: 0, y: 10 }}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="inline-flex items-center gap-2 rounded-full border border-yellow-400/40 bg-[#0d1736]/80 px-4 py-1.5 text-[11px] font-mono tracking-[0.18em] text-yellow-200 mb-4 backdrop-blur-md shadow-[0_0_24px_-6px_rgba(255,215,0,0.35)]"
+              transition={{ duration: 0.45 }}
+              className="inline-flex items-center gap-2 rounded-full border border-yellow-400/40 bg-[#0d1736]/85 px-4 py-1.5 text-[11px] font-mono tracking-[0.16em] text-yellow-200 mb-4 backdrop-blur-md"
             >
               <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
-              <span>NEW YEAR 2027 CELEBRATION • SLRJ DIGITAL</span>
+              <span>NEW YEAR 2027 OFFER · ANDHRA PRADESH &amp; TELANGANA</span>
             </motion.div>
 
-            {/* Tight 2-Line Headline */}
-            <h1 className="font-[family-name:var(--font-playfair)] font-extrabold tracking-tight">
-              <span className="block text-4xl sm:text-5xl lg:text-6xl text-white leading-[1.06] drop-shadow-[0_4px_24px_rgba(0,0,0,0.55)]">
-                {HEADLINE_LINE_1}
-              </span>
-              <span className="block text-6xl sm:text-7xl lg:text-8xl text-gold-shimmer leading-[0.95] mt-0.5 drop-shadow-[0_0_32px_rgba(255,215,0,0.35)]">
-                2027
-              </span>
-            </h1>
-
-            {/* Clean Editorial Greeting */}
-            <motion.p
-              initial={{ opacity: 0, y: 6 }}
+            <motion.h1
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.15 }}
-              className="mt-3.5 max-w-xl text-xs sm:text-sm text-slate-300 leading-relaxed"
+              transition={{ duration: 0.55 }}
+              className="font-[family-name:var(--font-playfair)] text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08] text-gold-shimmer drop-shadow-[0_6px_30px_rgba(255,215,0,0.2)]"
             >
-              <span className="font-semibold text-yellow-300">Advance Happy New Year 2027</span>{" "}
-              from the SLRJ Digital team — wishing you and your business a prosperous year ahead!
+              New Year. New Website. New Customers.
+            </motion.h1>
+
+            <motion.p
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, delay: 0.08 }}
+              className="mt-4 max-w-2xl text-sm sm:text-base text-slate-200 leading-relaxed"
+            >
+              Register for free to receive your unique golden ticket number and stand a chance to win up to{" "}
+              <strong className="text-yellow-300">50% off website development + free maintenance</strong> for your business.
             </motion.p>
 
-            {/* Framed Countdown Showcase */}
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.22 }}
-              className="glass-luxury relative mt-6 w-full max-w-lg rounded-3xl border border-yellow-400/25 px-4 py-5 sm:px-6 sm:py-6 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85),0_0_40px_-16px_rgba(255,215,0,0.22)]"
-            >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-yellow-300/60 to-transparent"
-              />
+            {/* Clean Structured Schedule Pills */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/50 bg-emerald-500/15 px-3.5 py-1.5 font-mono text-[11px] font-bold tracking-wider text-emerald-200 shadow-[0_0_18px_-6px_rgba(16,185,129,0.5)]">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>Registration: 20–30 Dec 2026</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-purple-400/55 bg-purple-500/20 px-3.5 py-1.5 font-mono text-[11px] font-bold tracking-wider text-purple-200 shadow-[0_0_18px_-6px_rgba(166,61,255,0.5)]">
+                <Sparkles className="h-3 w-3 text-yellow-300" />
+                <span>Lucky Draw: 31 Dec 2026 (Evening)</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-yellow-400/55 bg-yellow-400/15 px-3.5 py-1.5 font-mono text-[11px] font-bold tracking-wider text-yellow-200 shadow-[0_0_18px_-6px_rgba(255,215,0,0.45)]">
+                <Calendar className="h-3 w-3 text-yellow-300" />
+                <span>Winners: 1 Jan 2027, 10:40 AM IST</span>
+              </span>
+            </div>
 
-              {loadingCampaign ? (
-                <div className="grid grid-cols-4 gap-2.5 sm:gap-4">
-                  {[0, 1, 2, 3].map((i) => (
-                    <div key={i} className="h-20 rounded-2xl bg-white/5 animate-pulse" />
-                  ))}
+            {/* 2. COUNTDOWN TO WINNERS ANNOUNCEMENT (Visible in Hero) */}
+            <div id="countdown" className="mt-5 w-full max-w-lg">
+              <div className="glass-luxury rounded-3xl border border-yellow-400/35 px-4 py-4 sm:px-6 sm:py-5 text-center shadow-[0_18px_45px_-16px_rgba(0,0,0,0.8)]">
+                <div className="flex items-center justify-center gap-2 font-mono text-[11px] uppercase tracking-[0.18em] text-yellow-300 mb-2.5">
+                  <Calendar className="h-3.5 w-3.5" />
+                  <span>COUNTDOWN TO WINNERS ANNOUNCEMENT</span>
                 </div>
-              ) : (
-                <CountdownTimer targetDate={campaign?.drawDate || "2026-12-31T18:30:00.000Z"} />
-              )}
-
-              <div className="mt-4 flex flex-col items-center gap-2.5">
-                <p className="inline-flex items-center gap-1.5 font-mono text-xs text-yellow-200/90">
-                  <Clock className="h-3.5 w-3.5 text-yellow-300 shrink-0" />
-                  <span>Live draw on {formattedDrawDate}</span>
-                </p>
-
-                {!loadingCampaign && (
-                  <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/10 px-4 py-1.5 text-[11px] sm:text-xs font-mono text-emerald-200 backdrop-blur-sm">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                    <span>
-                      Win Chance:{" "}
-                      <strong className="text-yellow-300 font-bold">{winChancePct}%</strong>{" "}
-                      <span className="text-slate-300">
-                        {totalCoupons === 0
-                          ? "· 3 winners · Be the first to enter"
-                          : `· 3 winners from ${totalCoupons} ${totalCoupons === 1 ? "entry" : "entries"}`}
-                      </span>
-                    </span>
-                  </div>
-                )}
+                <CountdownTimer targetDate={OFFER_CONFIG.validUntilIso} />
               </div>
-            </motion.div>
+            </div>
 
-            {/* Primary & Secondary CTAs */}
             <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3.5 w-full sm:w-auto">
               <a
-                href="#register"
-                onClick={handleHeroRegisterClick}
-                className="btn-gold-shine inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-8 py-3.5 text-xs font-bold uppercase tracking-widest"
+                href="#claim-ticket"
+                className="btn-gold-shine inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-8 py-4 text-xs font-bold uppercase tracking-widest"
               >
-                Register Now
+                <Ticket className="h-4 w-4" />
+                <span>Claim your golden ticket</span>
                 <ArrowDown className="h-4 w-4" />
               </a>
-              <Link
-                href="/check-coupon"
-                className="btn-glass inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-xs font-bold uppercase tracking-wider"
+
+              <a
+                href={`https://wa.me/${OFFER_CONFIG.whatsappDigits}?text=${encodeURIComponent(
+                  "Hi SLRJ Digital! I want to know more about the New Year 2027 launch offers."
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => trackEvent("whatsapp_click", "hero_whatsapp", "hero")}
+                className="btn-glass inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-7 py-4 text-xs font-bold uppercase tracking-wider"
               >
-                <Ticket className="h-4 w-4 text-yellow-300" />
-                My Coupon
-              </Link>
+                <MessageCircle className="h-4 w-4 text-emerald-300" />
+                <span>WhatsApp Us</span>
+              </a>
             </div>
-
-            {/* Three Trust Badges */}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 text-xs text-slate-300">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">
-                <Sparkles className="h-3.5 w-3.5 text-yellow-300" />
-                Free entry
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">
-                <UserCheck className="h-3.5 w-3.5 text-yellow-300" />
-                One entry per person
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1">
-                <Trophy className="h-3.5 w-3.5 text-yellow-300" />
-                3 winners drawn live
-              </span>
-            </div>
-          </div>
-
-          {/* Animated Scroll-Down Mouse Icon */}
-          <div className="relative z-10 mt-6 flex justify-center">
-            <a
-              href="#draw-machine"
-              aria-label="Scroll down"
-              className="flex flex-col items-center gap-1.5 text-slate-400 hover:text-yellow-300 transition"
-            >
-              <div className="h-7 w-4.5 rounded-full border-2 border-yellow-400/50 flex justify-center p-1">
-                <motion.span
-                  animate={{ y: [0, 8, 0], opacity: [1, 0.2, 1] }}
-                  transition={{ duration: 1.5, repeat: Infinity }}
-                  className="h-1.5 w-1.5 rounded-full bg-yellow-300"
-                />
-              </div>
-              <span className="font-mono text-[10px] tracking-widest uppercase">Scroll</span>
-            </a>
           </div>
         </section>
 
-        {/* LUCKY DRAW BALL MACHINE SECTION (Separate Section) */}
-        <section id="draw-machine" className="mx-auto max-w-xl px-4 py-14 sm:px-6">
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="text-center mb-6"
-          >
+        {/* 3. WHAT YOU GET */}
+        <section id="what-you-get" className="mx-auto max-w-5xl px-4 py-12 sm:py-16 sm:px-6 space-y-8">
+          <motion.div {...scrollMotion} className="text-center space-y-2">
             <span className="font-mono text-xs tracking-widest text-yellow-300 uppercase">
-              LIVE DRAW SIMULATION
+              NEW YEAR LAUNCH OFFERS
             </span>
-            <h2 className="mt-1 font-[family-name:var(--font-playfair)] text-3xl sm:text-4xl font-bold text-white">
-              Lucky Draw Ball Machine
+            <h2 className="font-[family-name:var(--font-playfair)] text-3xl sm:text-4xl font-bold text-white">
+              What You Get
             </h2>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.94 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="glass-luxury rounded-3xl p-4 sm:p-6 text-center relative overflow-hidden flex flex-col justify-between"
-          >
-            <div className="absolute -top-12 -right-12 h-36 w-36 rounded-full bg-purple-500/20 blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-12 -left-12 h-36 w-36 rounded-full bg-blue-500/20 blur-3xl pointer-events-none" />
-
-            <div className="flex-1 flex items-center justify-center">
-              <LuckyDrawBallMachine playerCount={totalCoupons} />
-            </div>
-
-            {/* Conditional Plate (>= 50 vs < 50) */}
-            {totalCoupons >= 50 ? (
-              <div className="mt-3 rounded-2xl border border-yellow-300/70 bg-gradient-to-r from-[#FFB300]/20 via-[#FFD700]/30 to-[#FFB300]/20 px-4 py-2.5 shadow-[0_0_25px_-6px_rgba(255,215,0,0.5)]">
-                <div className="font-mono text-[11px] uppercase tracking-widest text-yellow-200">
-                  TOTAL PLAYERS REGISTERED
-                </div>
-                <div className="mt-0.5 font-[family-name:var(--font-playfair)] text-3xl font-extrabold text-gold-shimmer">
-                  <AnimatedCount target={totalCoupons} />
-                </div>
-              </div>
-            ) : (
-              <div className="mt-3 rounded-2xl border border-yellow-300/60 bg-gradient-to-r from-[#FFB300]/15 via-[#FFD700]/25 to-[#FFB300]/15 px-4 py-3 shadow-[0_0_25px_-6px_rgba(255,215,0,0.4)] flex items-center justify-center gap-2.5">
-                <Clock className="h-4 w-4 text-yellow-300 animate-pulse shrink-0" />
-                <span className="font-mono text-xs font-bold tracking-wider text-yellow-100">
-                  Registrations open until 31 December
-                </span>
-              </div>
-            )}
-          </motion.div>
-        </section>
-
-        {/* HOW IT WORKS (Animated 3 Steps + Self-Drawing Line) */}
-        <section id="how-it-works" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            className="text-center mb-12 space-y-2"
-          >
-            <span className="font-mono text-xs tracking-widest text-yellow-300 uppercase">HOW IT WORKS</span>
-            <h2 className="mt-1 font-[family-name:var(--font-playfair)] text-3xl sm:text-4xl font-bold text-white">
-              Three Steps to Your Golden Ticket
-            </h2>
-            <p className="text-sm text-slate-300">
-              Fast, free entry, and 100% transparent from registration to draw day.
+            <p className="text-sm sm:text-base text-slate-300 max-w-2xl mx-auto">
+              Register between <strong className="text-white">{OFFER_CONFIG.registrationWindowDisplay}</strong> to receive a ticket with a unique number. On{" "}
+              <strong className="text-white">{OFFER_CONFIG.drawDateDisplay}</strong>, 3 random tickets are drawn for 1st, 2nd &amp; 3rd places; winners are announced on{" "}
+              <strong className="text-yellow-300">{OFFER_CONFIG.announcementDisplay}</strong>.
             </p>
           </motion.div>
 
-          <div className="relative grid gap-6 md:grid-cols-3">
-            {/* Self-drawing connecting line + traveling energy pulse on desktop */}
-            <motion.div
-              initial={{ scaleX: 0 }}
-              whileInView={{ scaleX: 1 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.9, ease: "easeInOut" }}
-              className="hidden md:block absolute top-14 left-[16%] right-[16%] h-[2px] origin-left overflow-hidden bg-gradient-to-r from-yellow-400/20 via-yellow-400/70 to-purple-400/40"
-            >
-              <motion.span
-                aria-hidden="true"
-                animate={{ x: ["-100%", "300%"] }}
-                transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut", repeatDelay: 0.8 }}
-                className="block h-full w-1/3 bg-gradient-to-r from-transparent via-yellow-200 to-transparent"
-              />
-            </motion.div>
+          {/* Three Gold, Silver, Bronze Cards */}
+          <div className="grid gap-5 md:grid-cols-3">
+            {OFFER_CONFIG.tiers.map((tier) => {
+              const styleMap = {
+                gold: {
+                  border: "border-[#FFD700]/65 shadow-[0_0_36px_-12px_rgba(255,215,0,0.45)]",
+                  badge: "bg-[#FFD700]/20 text-[#FFD700] border-[#FFD700]/50",
+                  title: "text-gold-shimmer",
+                },
+                silver: {
+                  border: "border-slate-300/45 shadow-[0_0_28px_-14px_rgba(226,232,240,0.3)]",
+                  badge: "bg-slate-300/15 text-slate-200 border-slate-300/40",
+                  title: "text-slate-100",
+                },
+                bronze: {
+                  border: "border-amber-500/45 shadow-[0_0_28px_-14px_rgba(245,158,11,0.3)]",
+                  badge: "bg-amber-500/15 text-amber-300 border-amber-400/40",
+                  title: "text-amber-200",
+                },
+              }[tier.id];
 
-            {[
-              {
-                step: "01",
-                icon: UserPlus,
-                title: "Register for Free",
-                desc: "Complete your details in 30 seconds to enter the New Year 2027 Lucky Draw.",
-                accent: "from-yellow-400/25 via-amber-400/15 to-purple-500/20",
-              },
-              {
-                step: "02",
-                icon: Ticket,
-                title: "Get Your Coupon",
-                desc: "Watch your golden SLRJ-2027 ticket reveal with download & WhatsApp share.",
-                accent: "from-yellow-400/30 via-yellow-300/15 to-blue-500/20",
-              },
-              {
-                step: "03",
-                icon: Gift,
-                title: "Win on Draw Day",
-                desc: "3 lucky winners are chosen fairly via cryptographic draw.",
-                accent: "from-yellow-400/25 via-emerald-400/15 to-purple-500/20",
-              },
-            ].map((item, idx) => {
-              const Icon = item.icon;
               return (
                 <motion.div
-                  key={item.step}
-                  initial={{ opacity: 0, y: 28 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.2 }}
-                  transition={{ duration: 0.5, delay: idx * 0.14, ease: [0.22, 1, 0.36, 1] }}
-                  whileHover={{ y: -6, scale: 1.02 }}
-                  className="group glass-luxury relative z-10 overflow-hidden rounded-3xl border border-yellow-400/25 p-7 text-center transition-all duration-300 hover:border-yellow-400/60 hover:shadow-[0_22px_50px_-14px_rgba(255,215,0,0.3)]"
+                  key={tier.id}
+                  {...scrollMotion}
+                  className={`glass-luxury relative rounded-3xl border p-6 flex flex-col justify-between gap-4 ${styleMap.border}`}
                 >
-                  {/* Top gold hairline */}
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-yellow-300/60 to-transparent opacity-60 transition-opacity group-hover:opacity-100"
-                  />
-                  {/* Hover shine sweep */}
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/10 to-transparent transition-all duration-700 ease-out group-hover:left-[140%]"
-                  />
-                  {/* Subtle Watermark Step Number */}
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-5 top-4 font-[family-name:var(--font-playfair)] text-4xl font-black text-yellow-300/[0.08] transition-colors group-hover:text-yellow-300/[0.16]"
-                  >
-                    {item.step}
-                  </span>
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center rounded-full border px-3 py-0.5 font-mono text-[11px] font-bold uppercase tracking-wider ${styleMap.badge}`}
+                      >
+                        {tier.rankLabel}
+                      </span>
+                      {tier.claimed ? (
+                        <span className="inline-flex items-center rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-200">
+                          Claimed
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 font-mono text-[10px] uppercase tracking-wider text-slate-300">
+                          Available
+                        </span>
+                      )}
+                    </div>
 
-                  <motion.div
-                    whileHover={{ rotate: [0, -6, 6, 0] }}
-                    transition={{ duration: 0.45 }}
-                    className={`relative mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br ${item.accent} border border-yellow-400/45 text-yellow-300 shadow-[0_0_24px_-6px_rgba(255,215,0,0.45)] transition-transform duration-300 group-hover:scale-110`}
-                  >
-                    <Icon className="h-7 w-7" />
-                  </motion.div>
+                    <h3 className={`font-[family-name:var(--font-playfair)] text-2xl font-bold ${styleMap.title}`}>
+                      {tier.name}
+                    </h3>
+                    <p className="text-sm sm:text-base font-semibold text-white">
+                      {tier.headline}
+                    </p>
+                    <p className="text-xs sm:text-sm text-yellow-200/90 font-medium">
+                      {tier.maintenance}
+                    </p>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
 
-                  <span className="inline-block rounded-full border border-yellow-400/30 bg-yellow-400/10 px-3 py-0.5 font-mono text-[10px] font-bold tracking-widest text-yellow-300">
-                    STEP {item.step}
-                  </span>
-                  <h3 className="mt-2.5 font-[family-name:var(--font-playfair)] text-xl font-bold text-white">
-                    {item.title}
+          <p className="text-center text-xs sm:text-sm text-slate-300 max-w-2xl mx-auto leading-relaxed">
+            Base price starts at <strong className="text-white">₹{OFFER_CONFIG.startingPriceInr}</strong>. Domain, hosting and paid software licences are extra.{" "}
+            <strong className="text-yellow-200">
+              After winners are announced on {OFFER_CONFIG.announcementDisplay}, the SLRJ Digital team will call &amp; email them — if interested, we collaborate on their business website.
+            </strong>
+          </p>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            <motion.div
+              {...scrollMotion}
+              className="glass-luxury rounded-3xl border border-emerald-400/35 p-6 sm:p-7"
+            >
+              <div className="flex items-center gap-2.5 mb-4">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+                  <CheckCircle2 className="h-5 w-5" />
+                </span>
+                <h3 className="font-[family-name:var(--font-playfair)] text-xl font-bold text-white">
+                  What Is Included
+                </h3>
+              </div>
+              <ul className="space-y-3 text-xs sm:text-sm text-slate-200">
+                {OFFER_CONFIG.included.map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <Check className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </motion.div>
+
+            <motion.div
+              {...scrollMotion}
+              className="glass-luxury rounded-3xl border border-amber-400/30 p-6 sm:p-7"
+            >
+              <div className="flex items-center gap-2.5 mb-4">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300 border border-amber-400/40">
+                  <XCircle className="h-5 w-5" />
+                </span>
+                <h3 className="font-[family-name:var(--font-playfair)] text-xl font-bold text-white">
+                  What Is Excluded
+                </h3>
+              </div>
+              <ul className="space-y-3 text-xs sm:text-sm text-slate-300">
+                {OFFER_CONFIG.excluded.map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-amber-300 shrink-0" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </motion.div>
+          </div>
+        </section>
+
+        {/* 4. SERVICES */}
+        <section id="services" className="mx-auto max-w-6xl px-4 py-12 sm:py-16 sm:px-6">
+          <motion.div {...scrollMotion} className="text-center mb-10 space-y-2">
+            <span className="font-mono text-xs tracking-widest text-yellow-300 uppercase">
+              OUR SERVICES
+            </span>
+            <h2 className="font-[family-name:var(--font-playfair)] text-3xl sm:text-4xl font-bold text-white">
+              How We Help Your Business Grow
+            </h2>
+          </motion.div>
+
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {SERVICES.map((service) => {
+              const Icon = service.icon;
+              return (
+                <motion.div
+                  key={service.title}
+                  {...scrollMotion}
+                  className="glass-luxury rounded-3xl border border-yellow-400/20 p-6 flex flex-col gap-3 hover:border-yellow-400/50 transition-colors"
+                >
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-yellow-400/35 bg-yellow-400/10 text-yellow-300">
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <h3 className="font-[family-name:var(--font-playfair)] text-lg font-bold text-white">
+                    {service.title}
                   </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-300">{item.desc}</p>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    {service.desc}
+                  </p>
                 </motion.div>
               );
             })}
           </div>
         </section>
 
-        {/* PRIZES SECTION (3D Tilt Cards: Gold, Silver, Bronze) */}
-        <section id="prizes" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+        {/* 5. ABOUT US */}
+        <section id="about-us" className="mx-auto max-w-5xl px-4 py-12 sm:py-16 sm:px-6">
           <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.25 }}
-            className="text-center mb-12 space-y-2"
+            {...scrollMotion}
+            className="glass-luxury relative overflow-hidden rounded-3xl border border-yellow-400/35 p-7 sm:p-11 shadow-[0_24px_65px_-18px_rgba(0,0,0,0.88),0_0_45px_-20px_rgba(166,61,255,0.28)]"
           >
-            <span className="font-mono text-xs tracking-widest text-yellow-300 uppercase">LUXURY REWARDS</span>
-            <h2 className="mt-1 font-[family-name:var(--font-playfair)] text-3xl sm:text-4xl font-bold text-white">
-              New Year 2027 Grand Prizes
+            {/* Top gold hairline & subtle ambient glows */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-12 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#FFD700]/80 to-transparent"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 -right-24 h-56 w-56 rounded-full bg-purple-500/15 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-24 -left-24 h-56 w-56 rounded-full bg-yellow-400/10 blur-3xl"
+            />
+
+            <div className="relative z-10 text-center space-y-4">
+              <div className="inline-flex items-center gap-2 rounded-full border border-purple-400/45 bg-purple-500/15 px-3.5 py-1 font-mono text-[11px] text-purple-200 uppercase tracking-widest">
+                <Users className="h-3.5 w-3.5 text-yellow-300" />
+                <span>About Us</span>
+              </div>
+
+              <h2 className="font-[family-name:var(--font-playfair)] text-3xl sm:text-5xl font-bold text-gold-shimmer">
+                Learn. Build. Grow.
+              </h2>
+
+              <p className="text-sm sm:text-base text-slate-200 leading-relaxed max-w-2xl mx-auto">
+                SLRJ Digital is a young digital agency founded by{" "}
+                <strong className="text-white">Kouluri Shahid</strong>. Our team of five helps businesses across Andhra Pradesh and Telangana get online with websites, UI/UX design, AI solutions and ongoing support. We&apos;re new, so every project gets our full attention, and you talk directly with the people building it.
+              </p>
+
+              {/* 3 Grounded Highlight Pillars */}
+              <div className="pt-4 grid gap-3 sm:grid-cols-3 text-left">
+                {[
+                  {
+                    icon: Users,
+                    title: "Team of 5",
+                    desc: "Talk directly with the people building your website.",
+                  },
+                  {
+                    icon: MapPin,
+                    title: "AP & Telangana",
+                    desc: "Focused on helping local businesses grow online.",
+                  },
+                  {
+                    icon: Sparkles,
+                    title: "Full Attention",
+                    desc: "Dedicated care and support on every project.",
+                  },
+                ].map((pillar) => {
+                  const Icon = pillar.icon;
+                  return (
+                    <div
+                      key={pillar.title}
+                      className="rounded-2xl border border-yellow-400/20 bg-black/30 px-4 py-3.5 flex items-start gap-3"
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-yellow-400/35 bg-yellow-400/10 text-yellow-300">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <div className="font-semibold text-sm text-white">{pillar.title}</div>
+                        <div className="text-xs text-slate-300 mt-0.5 leading-snug">
+                          {pillar.desc}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </motion.div>
+        </section>
+
+        {/* HOW IT WORKS */}
+        <section id="how-it-works" className="mx-auto max-w-6xl px-4 py-12 sm:py-16 sm:px-6">
+          <motion.div {...scrollMotion} className="text-center mb-10 space-y-2">
+            <span className="font-mono text-xs tracking-widest text-yellow-300 uppercase">
+              HOW IT WORKS
+            </span>
+            <h2 className="font-[family-name:var(--font-playfair)] text-3xl sm:text-4xl font-bold text-white">
+              Four Simple Steps
             </h2>
-            <p className="text-sm text-slate-300">
-              Three lucky winners will unlock exclusive SLRJ Digital rewards.
-            </p>
           </motion.div>
 
-          <div className="grid gap-6 md:grid-cols-3 md:items-center">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
-                rank: "1ST PRIZE — GOLD",
-                badge: "GRAND WINNER",
-                prize: campaign?.prizeFirst || "75% Discount on Website Development",
-                cardBg:
-                  "bg-gradient-to-b from-[#FFD700]/16 via-[#101b35]/88 to-[#080d1c]/95",
-                borderGlow:
-                  "border-[#FFD700]/75 shadow-[0_0_50px_-12px_rgba(255,215,0,0.55)] hover:shadow-[0_24px_60px_-10px_rgba(255,215,0,0.7)]",
-                medallion:
-                  "from-[#FFD700]/35 to-[#F5B301]/15 border-[#FFD700]/70 text-[#FFD700] shadow-[0_0_28px_-4px_rgba(255,215,0,0.65)]",
-                rankColor: "text-[#FFD700]",
-                badgeClass: "border-[#FFD700]/50 bg-[#FFD700]/15 text-[#FFD700]",
-                elevated: true,
-                autoShine: true,
+                step: "01",
+                title: "Register (20–30 Dec)",
+                desc: "Register for free between 20-12-2026 and 30-12-2026 to receive your golden ticket with a unique ticket number.",
+                icon: Gift,
               },
               {
-                rank: "2ND PRIZE — SILVER",
-                badge: "RUNNER UP",
-                prize: campaign?.prizeSecond || "50% Discount on Website Development",
-                cardBg:
-                  "bg-gradient-to-b from-slate-200/12 via-[#101b35]/88 to-[#080d1c]/95",
-                borderGlow:
-                  "border-slate-300/55 shadow-[0_0_40px_-14px_rgba(226,232,240,0.4)] hover:shadow-[0_22px_52px_-12px_rgba(226,232,240,0.55)]",
-                medallion:
-                  "from-slate-200/25 to-slate-400/10 border-slate-300/60 text-slate-100 shadow-[0_0_24px_-6px_rgba(226,232,240,0.5)]",
-                rankColor: "text-slate-200",
-                badgeClass: "border-slate-300/40 bg-slate-200/10 text-slate-200",
-                elevated: false,
-                autoShine: false,
+                step: "02",
+                title: "Draw (31 Dec Evening)",
+                desc: "On 31-12-2026 evening, 3 random ticket numbers are drawn from all registered tickets for 1st, 2nd, and 3rd places.",
+                icon: Sparkles,
               },
               {
-                rank: "3RD PRIZE — BRONZE",
-                badge: "FINALIST",
-                prize: campaign?.prizeThird || "25% Discount on Website Development",
-                cardBg:
-                  "bg-gradient-to-b from-amber-500/14 via-[#101b35]/88 to-[#080d1c]/95",
-                borderGlow:
-                  "border-amber-500/55 shadow-[0_0_40px_-14px_rgba(245,158,11,0.4)] hover:shadow-[0_22px_52px_-12px_rgba(245,158,11,0.55)]",
-                medallion:
-                  "from-amber-500/25 to-orange-600/10 border-amber-400/60 text-amber-300 shadow-[0_0_24px_-6px_rgba(245,158,11,0.5)]",
-                rankColor: "text-amber-300",
-                badgeClass: "border-amber-400/40 bg-amber-500/10 text-amber-200",
-                elevated: false,
-                autoShine: false,
+                step: "03",
+                title: "Announcement (1 Jan)",
+                desc: "Winners are announced on 1-1-2027 at 10:40 AM IST, and our team contacts them via call and email.",
+                icon: MessageCircle,
               },
-            ].map((p, idx) => (
-              <motion.div
-                key={p.rank}
-                initial={{ opacity: 0, y: 28 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{ duration: 0.5, delay: idx * 0.14, ease: [0.22, 1, 0.36, 1] }}
-                whileHover={{ y: -10, rotateX: 4, rotateY: -4, scale: 1.03 }}
-                className={`group relative overflow-hidden rounded-3xl border p-7 text-center backdrop-blur-xl transition-all duration-300 [perspective:1000px] ${p.cardBg} ${p.borderGlow} ${
-                  p.elevated ? "md:-translate-y-2 md:py-9" : ""
-                }`}
-              >
-                {/* Top metallic hairline */}
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent"
-                />
-
-                {/* Shine sweep (continuous subtle on Gold, hover on all) */}
-                <span
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute inset-y-0 -left-full w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/15 to-transparent transition-all duration-700 ease-out group-hover:left-[140%] ${
-                    p.autoShine ? "animate-[autoShine_5s_ease-in-out_infinite]" : ""
-                  }`}
-                />
-
-                <div className="mb-4 flex justify-center">
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-0.5 font-mono text-[10px] font-bold tracking-widest ${p.badgeClass}`}
-                  >
-                    <Sparkles className="h-3 w-3" />
-                    {p.badge}
-                  </span>
-                </div>
-
-                {/* Floating Medallion Icon */}
+              {
+                step: "04",
+                title: "Collaborate & Build",
+                desc: "If the winner is interested, we proceed to collaborate and build their business website with free maintenance.",
+                icon: Rocket,
+              },
+            ].map((step) => {
+              const Icon = step.icon;
+              return (
                 <motion.div
-                  animate={{ y: [0, -5, 0] }}
-                  transition={{
-                    duration: 3 + idx * 0.4,
-                    repeat: Infinity,
-                    ease: "easeInOut",
-                  }}
-                  className={`mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border bg-gradient-to-br ${p.medallion} transition-transform duration-300 group-hover:scale-110`}
+                  key={step.step}
+                  {...scrollMotion}
+                  className="glass-luxury rounded-3xl border border-yellow-400/25 p-6 text-center space-y-3"
                 >
-                  {p.elevated ? <Trophy className="h-8 w-8" /> : <Award className="h-8 w-8" />}
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-yellow-400/40 bg-yellow-400/15 text-yellow-300">
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <div className="font-mono text-xs font-bold tracking-widest text-yellow-300">
+                    STEP {step.step}
+                  </div>
+                  <h3 className="font-[family-name:var(--font-playfair)] text-xl font-bold text-white">
+                    {step.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">{step.desc}</p>
                 </motion.div>
-
-                <div className={`font-mono text-xs font-bold tracking-widest ${p.rankColor}`}>
-                  {p.rank}
-                </div>
-                <p className="mt-3 font-[family-name:var(--font-playfair)] text-xl sm:text-2xl font-bold leading-snug text-white">
-                  {p.prize}
-                </p>
-
-                <div className="mt-5 border-t border-white/10 pt-3 font-mono text-[11px] text-slate-300">
-                  1 Lucky Winner Selected Live
-                </div>
-              </motion.div>
-            ))}
+              );
+            })}
           </div>
         </section>
 
-        {/* REGISTRATION / COUPON REVEAL */}
-        <section id="register" className="mx-auto max-w-2xl px-4 py-14 sm:px-6">
-          <AnimatePresence mode="wait">
-            {ticket ? (
-              <motion.div
-                key="ticket-revealed"
-                initial={{ opacity: 0, scale: 0.94, y: 20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                className="glass-luxury relative overflow-hidden rounded-3xl border border-yellow-400/40 p-6 sm:p-8 space-y-6 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85),0_0_45px_-15px_rgba(255,215,0,0.3)]"
-              >
-                <div className="text-center">
-                  <motion.div
-                    initial={{ scale: 0, rotate: -45 }}
-                    animate={{ scale: 1, rotate: 0 }}
-                    transition={{ type: "spring", stiffness: 260, damping: 18, delay: 0.1 }}
-                  >
-                    <CheckCircle2 className="mx-auto h-11 w-11 text-emerald-400 mb-2" />
-                  </motion.div>
-                  <h2 className="font-[family-name:var(--font-playfair)] text-3xl font-extrabold text-gold-shimmer">
-                    Welcome to New Year 2027!
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-300">
-                    {ticket.emailSent
-                      ? "Your golden ticket has been emailed. Download or share it below!"
-                      : "Save your golden ticket below or share it with friends!"}
-                  </p>
-                </div>
-                <CouponTicket
-                  couponNumber={ticket.couponNumber}
-                  fullName={ticket.fullName}
-                  city={ticket.city}
-                  campaignName={ticket.campaignName}
-                  drawDate={ticket.drawDate}
-                />
-              </motion.div>
-            ) : pendingUnlock ? (
-              <motion.div
-                key="pending-unlock"
-                initial={{ opacity: 0, y: 20, scale: 0.96 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -16, scale: 0.96 }}
-                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <WhatsAppUnlockStep
-                  playerId={pendingUnlock.playerId}
-                  fullName={pendingUnlock.fullName}
-                  initialShareCount={pendingUnlock.shareCount}
-                  shareTarget={pendingUnlock.shareTarget}
-                  onUnlocked={(couponNumber, emailSent) => {
-                    try {
-                      localStorage.setItem("slrj_player_id", pendingUnlock.playerId);
-                    } catch {
-                      // ignore
-                    }
-                    setTicket({
-                      couponNumber,
-                      fullName: pendingUnlock.fullName,
-                      city: pendingUnlock.city,
-                      drawDate: pendingUnlock.drawDate,
-                      campaignName: pendingUnlock.campaignName,
-                      emailSent,
-                    });
-                    setPendingUnlock(null);
-                  }}
-                />
-              </motion.div>
-            ) : (
-              <motion.div
-                key={`register-form-${shakeKey}`}
-                initial={{ opacity: 0, y: 32, scale: 0.97 }}
-                whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                viewport={{ once: true, amount: 0.15 }}
-                animate={error ? { x: [-8, 8, -6, 6, 0], opacity: 1, y: 0, scale: 1 } : undefined}
-                exit={{ opacity: 0, scale: 0.96, y: -12 }}
-                transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-                className="glass-luxury relative overflow-hidden rounded-3xl border border-yellow-400/25 p-6 sm:p-8 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85),0_0_40px_-16px_rgba(255,215,0,0.2)]"
-              >
-                {/* Top gold hairline */}
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-yellow-300/60 to-transparent"
-                />
+        {/* 8. SHORT CLAIM FORM + FLIPPING GOLDEN TICKET REWARD */}
+        <section id="claim-ticket" className="mx-auto max-w-3xl px-4 py-12 sm:py-16 sm:px-6">
+          {claimed ? (
+            <div className="space-y-4">
+              <CouponTicket
+                offerCode={claimed.offerCode}
+                fullName={claimed.fullName}
+                businessType={claimed.businessType}
+                city={claimed.city}
+              />
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => setClaimed(null)}
+                  className="text-xs text-slate-400 hover:text-yellow-300 underline transition"
+                >
+                  Claim for another business
+                </button>
+              </div>
+            </div>
+          ) : (
+            <motion.div
+              {...scrollMotion}
+              className="border-light-wrap"
+            >
+              <div className="glass-luxury relative overflow-hidden rounded-[calc(1.5rem-2px)] border border-transparent p-6 sm:p-10">
+              {/* Top gold hairline & subtle corner glow */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-12 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#FFD700] to-transparent"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-44 w-72 rounded-full bg-yellow-400/10 blur-3xl"
+              />
 
-                {/* Animated Submit Overlay */}
-                <AnimatePresence>
-                  {submitting && (
-                    <motion.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#080d1c]/88 backdrop-blur-md p-6 text-center"
-                    >
-                      <div className="relative flex h-20 w-20 items-center justify-center">
-                        <motion.span
-                          animate={{ rotate: 360 }}
-                          transition={{ duration: 1.4, repeat: Infinity, ease: "linear" }}
-                          className="absolute inset-0 rounded-full border-2 border-yellow-400/20 border-t-[#FFD700]"
-                        />
-                        <motion.div
-                          animate={{ scale: [1, 1.12, 1] }}
-                          transition={{ duration: 1.1, repeat: Infinity, ease: "easeInOut" }}
-                          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFD700] to-[#F5B301] text-[#080d1c] shadow-[0_0_28px_rgba(255,215,0,0.65)]"
-                        >
-                          <Ticket className="h-6 w-6" />
-                        </motion.div>
-                      </div>
-                      <h3 className="mt-4 font-[family-name:var(--font-playfair)] text-xl font-bold text-gold-shimmer">
-                        Generating Your Golden Ticket...
-                      </h3>
-                      <p className="mt-1 text-xs text-slate-300">
-                        Locking in your SLRJ-2027 lucky draw entry
-                      </p>
-                      <div className="mt-4 h-1.5 w-48 overflow-hidden rounded-full bg-white/10">
-                        <motion.div
-                          animate={{ x: ["-100%", "100%"] }}
-                          transition={{ duration: 1, repeat: Infinity, ease: "easeInOut" }}
-                          className="h-full w-1/2 rounded-full bg-gradient-to-r from-transparent via-[#FFD700] to-transparent"
-                        />
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* Multi-step completion progress bar */}
-                <div className="mb-6">
-                  <div className="flex justify-between font-mono text-[11px] text-yellow-200 mb-1.5">
-                    <span>ENTRY PROGRESS</span>
-                    <motion.span
-                      key={formProgress}
-                      initial={{ scale: 1.2, color: "#FFD700" }}
-                      animate={{ scale: 1, color: "#fef08a" }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      {formProgress}%
-                    </motion.span>
-                  </div>
-                  <div className="h-2 w-full rounded-full bg-white/10 overflow-hidden p-[1px]">
-                    <motion.div
-                      animate={{ width: `${formProgress}%` }}
-                      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                      className="h-full rounded-full bg-gradient-to-r from-[#FFD700] via-pink-400 to-[#F5B301] shadow-[0_0_12px_rgba(255,215,0,0.65)]"
-                    />
-                  </div>
-                </div>
-
-                <div className="mb-6 text-center">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FFD700]/45 bg-[#FFD700]/10 px-3 py-0.5 font-mono text-[11px] font-bold text-[#FFD700] mb-2">
-                    FREE ENTRY · NO PAYMENT REQUIRED
+              <div className="relative text-center mb-7 space-y-3">
+                <div className="inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 rounded-2xl border border-yellow-400/30 bg-black/35 px-4 py-2 font-mono text-[11px] font-semibold">
+                  <span className="inline-flex items-center gap-1.5 text-emerald-200">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                    Registration: 20–30 Dec 2026
                   </span>
-                  <h2 className="font-[family-name:var(--font-playfair)] text-2xl sm:text-3xl font-bold text-white">
-                    Claim Your Golden Coupon
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-300">
-                    One entry per WhatsApp number &amp; email address.
-                  </p>
+                  <span className="hidden sm:inline text-yellow-400/40">|</span>
+                  <span className="inline-flex items-center gap-1.5 text-purple-200">
+                    <Sparkles className="h-3 w-3 text-yellow-300" />
+                    Lucky Draw: 31 Dec 2026 (Evening)
+                  </span>
                 </div>
 
-                {campaign && !campaign.registrationsOpen ? (
-                  <div className="rounded-2xl border border-amber-400/40 bg-amber-950/30 p-6 text-center text-sm text-amber-200">
-                    Registrations are currently closed. Check your coupon or view draw results.
+                <h2 className="font-[family-name:var(--font-playfair)] text-3xl sm:text-4xl font-bold text-gold-shimmer">
+                  Claim Your Golden Ticket
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
+                  Get your unique ticket number right away. Three random tickets win 1st, 2nd &amp; 3rd places.
+                </p>
+              </div>
+
+              <form onSubmit={handleSubmit} className="relative space-y-4">
+                {error && (
+                  <div className="rounded-xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-xs text-red-200">
+                    {error}
                   </div>
-                ) : (
-                  <form onSubmit={handleRegister} className="space-y-4">
-                    <AnimatePresence>
-                      {error && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -8 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -8 }}
-                          className="rounded-xl border border-red-500/40 bg-red-950/40 px-4 py-3 text-xs text-red-200"
+                )}
+
+                {/* Hidden honeypot spam field */}
+                <input
+                  type="text"
+                  name="website"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  value={form.websiteHoneypot}
+                  onChange={(e) => setForm({ ...form, websiteHoneypot: e.target.value })}
+                  className="hidden"
+                />
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="fullName" className="block text-xs font-mono text-slate-300 mb-1.5">
+                      Your Name *
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="fullName"
+                        required
+                        type="text"
+                        placeholder="Ramesh Naidu"
+                        value={form.fullName}
+                        onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                        className={`${inputClass} ${
+                          form.fullName.trim().length >= 2 ? "border-emerald-400/55 pr-9" : ""
+                        }`}
+                      />
+                      {form.fullName.trim().length >= 2 && (
+                        <Check className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-emerald-400" />
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="phone" className="block text-xs font-mono text-slate-300 mb-1.5">
+                      WhatsApp Number *
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="phone"
+                        required
+                        type="tel"
+                        placeholder="+91 98765 43210"
+                        value={form.phone}
+                        onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                        className={`${inputClass} ${
+                          form.phone.replace(/\D/g, "").length >= 10 ? "border-emerald-400/55 pr-9" : ""
+                        }`}
+                      />
+                      {form.phone.replace(/\D/g, "").length >= 10 && (
+                        <Check className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-emerald-400" />
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="businessType" className="block text-xs font-mono text-slate-300 mb-1.5">
+                      Business Type *
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="businessType"
+                        required
+                        type="text"
+                        placeholder="Clinic, Jewellery, Restaurant, etc."
+                        value={form.businessType}
+                        onChange={(e) => setForm({ ...form, businessType: e.target.value })}
+                        className={`${inputClass} ${
+                          form.businessType.trim().length >= 2 ? "border-emerald-400/55 pr-9" : ""
+                        }`}
+                      />
+                      {form.businessType.trim().length >= 2 && (
+                        <Check className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-emerald-400" />
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="city" className="block text-xs font-mono text-slate-300 mb-1.5">
+                      City (AP / Telangana) *
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="city"
+                        required
+                        type="text"
+                        placeholder="Vijayawada, Hyderabad, Vizag..."
+                        value={form.city}
+                        onChange={(e) => setForm({ ...form, city: e.target.value })}
+                        className={`${inputClass} pr-9 ${
+                          form.city.trim().length >= 2 ? "border-emerald-400/55" : ""
+                        }`}
+                      />
+                      {form.city.trim().length >= 2 ? (
+                        <Check className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-emerald-400" />
+                      ) : (
+                        <MapPin className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-slate-500" />
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Security Check with Animated Verification State */}
+                <motion.div
+                  animate={
+                    prefersReducedMotion
+                      ? undefined
+                      : isCaptchaCorrect
+                      ? { scale: [1, 1.02, 1] }
+                      : { scale: 1 }
+                  }
+                  transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                  className={`rounded-xl border p-3.5 flex flex-wrap items-center justify-between gap-3 transition-all duration-300 ${
+                    isCaptchaCorrect
+                      ? "border-emerald-400/70 bg-emerald-500/10 shadow-[0_0_24px_-6px_rgba(16,185,129,0.5)]"
+                      : "border-yellow-400/25 bg-black/30"
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 text-xs text-slate-200">
+                    <AnimatePresence mode="wait" initial={false}>
+                      {isCaptchaCorrect ? (
+                        <motion.span
+                          key="verified-icon"
+                          initial={prefersReducedMotion ? false : { scale: 0, rotate: -45 }}
+                          animate={{ scale: 1, rotate: 0 }}
+                          exit={{ scale: 0 }}
+                          transition={{ type: "spring", stiffness: 380, damping: 18 }}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-300"
                         >
-                          {error}
-                        </motion.div>
+                          <CheckCircle2 className="h-4 w-4" />
+                        </motion.span>
+                      ) : (
+                        <motion.span
+                          key="shield-icon"
+                          initial={prefersReducedMotion ? false : { scale: 0.85 }}
+                          animate={{ scale: 1 }}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-yellow-400/10 text-yellow-300"
+                        >
+                          <ShieldCheck className="h-4 w-4" />
+                        </motion.span>
+                      )}
+                    </AnimatePresence>
+                    <span>
+                      Security Check:{" "}
+                      <strong className="text-white font-mono">{captcha.prompt}</strong> = ?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setCaptcha(generateHardCaptcha())}
+                      aria-label="New security question"
+                      title="Try another question"
+                      className="rounded-lg border border-white/10 bg-white/5 p-1.5 text-slate-300 hover:border-yellow-400/40 hover:text-yellow-300 transition"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <AnimatePresence>
+                      {isCaptchaCorrect && (
+                        <motion.span
+                          initial={prefersReducedMotion ? false : { opacity: 0, x: 8, scale: 0.9 }}
+                          animate={{ opacity: 1, x: 0, scale: 1 }}
+                          exit={{ opacity: 0, x: 8, scale: 0.9 }}
+                          transition={{ duration: 0.25 }}
+                          className="inline-flex items-center gap-1 rounded-full border border-emerald-400/50 bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-200"
+                        >
+                          <Sparkles className="h-3 w-3" />
+                          Verified
+                        </motion.span>
                       )}
                     </AnimatePresence>
 
                     <input
+                      id="securityCheck"
+                      required
                       type="text"
-                      tabIndex={-1}
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       autoComplete="off"
-                      value={form.websiteHoneypot}
-                      onChange={(e) => setForm({ ...form, websiteHoneypot: e.target.value })}
-                      className="hidden"
+                      placeholder="Answer"
+                      value={captcha.answer}
+                      onChange={(e) =>
+                        setCaptcha({
+                          ...captcha,
+                          answer: e.target.value.replace(/\D/g, ""),
+                        })
+                      }
+                      className={`w-24 rounded-lg border px-3 py-1.5 text-sm text-white text-center focus:outline-none transition-colors ${
+                        isCaptchaCorrect
+                          ? "border-emerald-400 bg-emerald-950/40 text-emerald-100"
+                          : "border-yellow-400/30 bg-[#070b22] focus:border-yellow-400"
+                      }`}
                     />
+                  </div>
+                </motion.div>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {[
-                        { key: "fullName" as const, label: "Full Name *", type: "text", ph: "Rahul Kumar", valid: filledSteps[0] },
-                        { key: "phone" as const, label: "WhatsApp Number *", type: "tel", ph: "+91 98200 11223", valid: filledSteps[1] },
-                        { key: "email" as const, label: "Email Address *", type: "email", ph: "you@example.com", valid: filledSteps[2] },
-                        { key: "city" as const, label: "City *", type: "text", ph: "Mumbai", valid: filledSteps[3] },
-                      ].map((f, idx) => (
-                        <motion.div
-                          key={f.key}
-                          initial={{ opacity: 0, y: 14 }}
-                          whileInView={{ opacity: 1, y: 0 }}
-                          viewport={{ once: true }}
-                          transition={{ duration: 0.35, delay: idx * 0.06 }}
-                          className="relative"
-                        >
-                          <label className="block text-xs font-mono text-slate-300 mb-1">{f.label}</label>
-                          <div className="relative">
-                            <input
-                              suppressHydrationWarning
-                              required
-                              type={f.type}
-                              placeholder={f.ph}
-                              value={form[f.key]}
-                              onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-                              className={`${inputClass} ${
-                                f.valid ? "border-emerald-400/50 pr-9" : ""
-                              }`}
-                            />
-                            <AnimatePresence>
-                              {f.valid && (
-                                <motion.span
-                                  initial={{ scale: 0, rotate: -30, opacity: 0 }}
-                                  animate={{ scale: 1, rotate: 0, opacity: 1 }}
-                                  exit={{ scale: 0, opacity: 0 }}
-                                  transition={{ type: "spring", stiffness: 320, damping: 20 }}
-                                  className="absolute right-3 top-3.5 text-emerald-400"
-                                >
-                                  <Check className="h-4 w-4" />
-                                </motion.span>
-                              )}
-                            </AnimatePresence>
-                          </div>
-                        </motion.div>
-                      ))}
-                    </div>
+                <label className="flex items-start gap-2.5 text-xs text-slate-300 cursor-pointer select-none">
+                  <input
+                    id="acceptedTerms"
+                    type="checkbox"
+                    required
+                    checked={form.acceptedTerms}
+                    onChange={(e) => setForm({ ...form, acceptedTerms: e.target.checked })}
+                    className="mt-0.5 h-4 w-4 rounded border-yellow-400/50 bg-[#070b22] accent-yellow-400 cursor-pointer"
+                  />
+                  <span>
+                    I agree to the{" "}
+                    <Link href="/terms" className="text-yellow-300 underline hover:text-yellow-200">
+                      Terms
+                    </Link>{" "}
+                    and{" "}
+                    <Link href="/privacy" className="text-yellow-300 underline hover:text-yellow-200">
+                      Privacy Policy
+                    </Link>
+                    .
+                  </span>
+                </label>
 
-                    <motion.div
-                      initial={{ opacity: 0, y: 12 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ duration: 0.35, delay: 0.25 }}
-                      className="rounded-xl border border-yellow-400/20 bg-black/30 p-3.5 flex flex-wrap items-center justify-between gap-3"
-                    >
-                      <div className="flex items-center gap-2 text-xs text-slate-300">
-                        <ShieldCheck className="h-4 w-4 text-yellow-300" />
-                        <span>
-                          Security Check: <strong className="text-white">{captcha.a} + {captcha.b}</strong> = ?
-                        </span>
-                      </div>
-                      <input
-                        suppressHydrationWarning
-                        required
-                        type="number"
-                        placeholder="Answer"
-                        value={captcha.answer}
-                        onChange={(e) => setCaptcha({ ...captcha, answer: e.target.value })}
-                        className="w-24 rounded-lg border border-yellow-400/30 bg-[#070b22] px-3 py-1.5 text-sm text-white text-center focus:border-yellow-400 focus:outline-none transition"
-                      />
-                    </motion.div>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="btn-gold-shine inline-flex w-full items-center justify-center gap-2 rounded-xl py-4 text-xs font-bold uppercase tracking-[0.18em]"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>UNLOCKING YOUR TICKET...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4" />
+                      <span>Claim your golden ticket</span>
+                    </>
+                  )}
+                </button>
 
-                    <label className="flex items-start gap-2.5 text-xs text-slate-300 cursor-pointer">
-                      <input
-                        suppressHydrationWarning
-                        type="checkbox"
-                        checked={form.acceptedTerms}
-                        onChange={(e) => setForm({ ...form, acceptedTerms: e.target.checked })}
-                        className="mt-0.5 h-4 w-4 accent-yellow-400"
-                      />
-                      <span>
-                        I accept the{" "}
-                        <Link href="/privacy" className="text-yellow-300 underline">
-                          Rules, Terms &amp; Privacy Policy
-                        </Link>
-                        .
-                      </span>
-                    </label>
-
-                    <motion.button
-                      suppressHydrationWarning
-                      whileHover={submitting ? undefined : { scale: 1.015, y: -1 }}
-                      whileTap={submitting ? undefined : { scale: 0.985 }}
-                      type="submit"
-                      disabled={submitting}
-                      className="btn-gold-shine inline-flex w-full items-center justify-center gap-2 rounded-xl py-4 text-xs font-bold uppercase tracking-[0.2em]"
-                    >
-                      {submitting ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          <span>REGISTERING YOUR ENTRY...</span>
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="h-4 w-4" />
-                          <span>GET MY LUCKY DRAW COUPON</span>
-                        </>
-                      )}
-                    </motion.button>
-                  </form>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
+                <p className="text-center text-[11px] font-mono text-slate-400">
+                  100% Free · No entry fee · Instant unique ticket number
+                </p>
+              </form>
+              </div>
+            </motion.div>
+          )}
         </section>
 
-        {/* FAQ */}
-        <GoldenTicketFaq
-          formattedDrawDate={formattedDrawDate}
-          prizeFirst={campaign?.prizeFirst}
-          prizeSecond={campaign?.prizeSecond}
-          prizeThird={campaign?.prizeThird}
-        />
+        {/* 9. FAQ ACCORDION */}
+        <GoldenTicketFaq />
       </main>
-      )}
 
+      {/* FINAL BUTTON + CONTACT DETAILS IN FOOTER */}
       <Footer />
     </div>
   );

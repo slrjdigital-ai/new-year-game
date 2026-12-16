@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
@@ -16,36 +15,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { FOOTER_CONFIG } from "@/lib/footerConfig";
-
-const DEFAULT_DRAW_DATE = "2026-12-31T18:30:00.000Z";
-
-function formatDrawDateIst(isoDate: string): string {
-  const dt = new Date(isoDate);
-  const datePart = new Intl.DateTimeFormat("en-IN", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Asia/Kolkata",
-  }).format(dt);
-  const timePart = new Intl.DateTimeFormat("en-IN", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-    timeZone: "Asia/Kolkata",
-  })
-    .format(dt)
-    .toUpperCase();
-  return `${datePart} at ${timePart} IST`;
-}
-
-function getMiniCountdown(targetIso: string) {
-  const diff = Math.max(0, new Date(targetIso).getTime() - Date.now());
-  return {
-    days: Math.floor(diff / (1000 * 60 * 60 * 24)),
-    hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
-    minutes: Math.floor((diff / (1000 * 60)) % 60),
-  };
-}
+import { OFFER_CONFIG } from "@/lib/offerConfig";
+import { trackEvent } from "@/lib/track";
 
 function WhatsAppBrandIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
@@ -79,182 +50,111 @@ function YouTubeBrandIcon({ className = "h-4 w-4" }: { className?: string }) {
   );
 }
 
-const SPARKLE_POSITIONS = [
-  { left: "12%", top: "14%", delay: "0s" },
-  { left: "28%", top: "62%", delay: "1.1s" },
-  { left: "54%", top: "24%", delay: "2.2s" },
-  { left: "76%", top: "68%", delay: "0.7s" },
-  { left: "89%", top: "18%", delay: "1.7s" },
-];
+function getMiniCountdown(targetIso: string) {
+  const diff = Math.max(0, new Date(targetIso).getTime() - Date.now());
+  return {
+    days: Math.floor(diff / (1000 * 60 * 60 * 24)),
+    hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
+    minutes: Math.floor((diff / (1000 * 60)) % 60),
+  };
+}
 
 export function Footer() {
-  const pathname = usePathname();
-  const prefersReducedMotion = useReducedMotion();
-  const [drawDate, setDrawDate] = useState(DEFAULT_DRAW_DATE);
+  const prefersReducedMotion = Boolean(useReducedMotion());
   const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0 });
   const [showBackToTop, setShowBackToTop] = useState(false);
 
-  const hideCtaBand = pathname === "/register" || pathname?.startsWith("/register");
-
   useEffect(() => {
-    let active = true;
-    fetch("/api/campaign")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (active && d?.campaign?.drawDate) {
-          setDrawDate(d.campaign.drawDate);
-          setCountdown(getMiniCountdown(d.campaign.drawDate));
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    const update = () => setCountdown(getMiniCountdown(drawDate));
+    const update = () => setCountdown(getMiniCountdown(OFFER_CONFIG.validUntilIso));
     const initId = setTimeout(update, 0);
     const id = setInterval(update, 15000);
     return () => {
       clearTimeout(initId);
       clearInterval(id);
     };
-  }, [drawDate]);
+  }, []);
 
   useEffect(() => {
-    const onScroll = () => setShowBackToTop(window.scrollY > 320);
+    const onScroll = () => setShowBackToTop(window.scrollY > 360);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const scrollToTop = () => {
-    window.scrollTo({
-      top: 0,
-      behavior: prefersReducedMotion ? "auto" : "smooth",
-    });
-  };
-
-  const formattedDrawDate = formatDrawDateIst(drawDate);
-  const consultationHref = `https://wa.me/${FOOTER_CONFIG.whatsappDigits}?text=${encodeURIComponent(
+  const consultationHref = `https://wa.me/${OFFER_CONFIG.whatsappDigits}?text=${encodeURIComponent(
     FOOTER_CONFIG.consultationMessage
   )}`;
 
   const socialItems = [
-    {
-      label: "WhatsApp",
-      href: FOOTER_CONFIG.socialLinks.whatsapp,
-      icon: WhatsAppBrandIcon,
-    },
-    {
-      label: "Instagram",
-      href: FOOTER_CONFIG.socialLinks.instagram,
-      icon: InstagramBrandIcon,
-    },
-    {
-      label: "LinkedIn",
-      href: FOOTER_CONFIG.socialLinks.linkedin,
-      icon: LinkedInBrandIcon,
-    },
-    {
-      label: "YouTube",
-      href: FOOTER_CONFIG.socialLinks.youtube,
-      icon: YouTubeBrandIcon,
-    },
-  ].filter((item) => Boolean(item.href && item.href.trim().length > 0));
+    { label: "WhatsApp", href: FOOTER_CONFIG.socialLinks.whatsapp, icon: WhatsAppBrandIcon, isWa: true },
+    { label: "Instagram", href: FOOTER_CONFIG.socialLinks.instagram, icon: InstagramBrandIcon, isWa: false },
+    { label: "LinkedIn", href: FOOTER_CONFIG.socialLinks.linkedin, icon: LinkedInBrandIcon, isWa: false },
+    { label: "YouTube", href: FOOTER_CONFIG.socialLinks.youtube, icon: YouTubeBrandIcon, isWa: false },
+  ].filter((item) => item.href && item.href.trim().length > 0);
 
   return (
-    <footer className="relative z-10 mt-10 bg-gradient-to-b from-transparent via-[#080d1c]/95 to-[#060a17] pt-6">
-      {/* 1. TOP EDGE: Tiny sparkles + thin animated gold gradient line */}
-      <div aria-hidden="true" className="relative mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="pointer-events-none flex items-center justify-around pb-1.5 opacity-80">
-          {[0, 1, 2, 3].map((i) => (
-            <span
-              key={i}
-              style={{ animationDelay: `${i * 0.9}s` }}
-              className={`h-1.5 w-1.5 rounded-full bg-[#FFD700] shadow-[0_0_8px_#FFD700] ${
-                prefersReducedMotion ? "opacity-50" : "footer-sparkle-drift"
-              }`}
-            />
-          ))}
-        </div>
-        <div className="footer-gold-line h-[2px] w-full rounded-full" />
-      </div>
+    <footer
+      aria-label="Site footer"
+      className="relative z-10 mt-16 overflow-hidden border-t border-[#FFD700]/25 bg-[#060a18]/80 backdrop-blur-xl"
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#FFD700] to-transparent"
+      />
 
-      {/* Subtle drifting gold sparkle background */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        {SPARKLE_POSITIONS.map((s, idx) => (
-          <span
-            key={idx}
-            style={{ left: s.left, top: s.top, animationDelay: s.delay }}
-            className={`absolute h-1 w-1 rounded-full bg-[#FFD700]/70 shadow-[0_0_10px_rgba(255,215,0,0.65)] ${
-              prefersReducedMotion ? "opacity-20" : "footer-sparkle-drift"
-            }`}
-          />
-        ))}
-      </div>
-
-      <div className="relative mx-auto max-w-6xl px-4 py-10 sm:px-6 space-y-10">
-        {/* 2. FINAL CALL-TO-ACTION BAND (hidden on /register) */}
-        {!hideCtaBand && (
-          <section
-            aria-label="Final Lucky Draw Call to Action"
-            className="relative overflow-hidden rounded-3xl border border-[#FFD700]/40 bg-[#0c142d]/85 p-6 sm:p-8 backdrop-blur-xl shadow-[0_0_50px_-14px_rgba(255,215,0,0.32)]"
-          >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-[#FFD700]/70 to-transparent"
-            />
-            <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-              <div className="space-y-1.5 text-center lg:text-left">
-                <h2 className="font-[family-name:var(--font-playfair)] text-2xl sm:text-3xl font-bold text-[#FFFDF7]">
-                  Your Lucky Coupon Is Waiting
-                </h2>
-                <p className="text-sm text-slate-200">
-                  Free entry. Draw on{" "}
-                  <span className="font-semibold text-[#FFD700]">{formattedDrawDate}</span>.
-                </p>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                {/* Compact live mini countdown */}
-                <div
-                  aria-label="Time remaining until draw"
-                  className="inline-flex items-center gap-2 rounded-2xl border border-[#FFD700]/30 bg-[#080d1c]/80 px-3.5 py-2"
-                >
-                  {[
-                    { label: "D", val: countdown.days },
-                    { label: "H", val: countdown.hours },
-                    { label: "M", val: countdown.minutes },
-                  ].map((unit, idx) => (
-                    <div key={unit.label} className="flex items-center gap-2">
-                      <div className="text-center">
-                        <span className="font-mono text-base font-bold text-[#FFD700]">
-                          {String(unit.val).padStart(2, "0")}
-                        </span>
-                        <span className="ml-0.5 font-mono text-[10px] text-slate-300">
-                          {unit.label}
-                        </span>
-                      </div>
-                      {idx < 2 && <span className="text-[#FFD700]/50 font-mono">:</span>}
-                    </div>
-                  ))}
-                </div>
-
-                <Link
-                  href="/#register"
-                  className="btn-gold-shine inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-full px-7 py-3 text-xs font-bold uppercase tracking-widest"
-                >
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  <span>Register Now</span>
-                </Link>
-              </div>
+      <div className="relative z-10 mx-auto max-w-6xl px-4 pt-12 pb-8 sm:px-6 space-y-10">
+        {/* Final CTA Band */}
+        <section
+          aria-label="Claim your golden ticket"
+          className="glass-luxury relative overflow-hidden rounded-3xl border border-[#FFD700]/35 px-6 py-7 sm:px-10 sm:py-8 shadow-[0_24px_60px_-20px_rgba(0,0,0,0.9)]"
+        >
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-1.5 text-center lg:text-left">
+              <h2 className="font-[family-name:var(--font-playfair)] text-2xl sm:text-3xl font-bold text-[#FFFDF7]">
+                Ready for Your New Business Website?
+              </h2>
+              <p className="text-sm text-slate-200">
+                Register 20–30 Dec 2026 · Draw 31 Dec (evening) · Winners announced{" "}
+                <span className="font-semibold text-[#FFD700]">{OFFER_CONFIG.announcementDisplay}</span>.
+              </p>
             </div>
-          </section>
-        )}
 
-        {/* 3. MAIN FOOTER (4 columns on desktop, stacked on mobile) */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+              <div
+                aria-label="Time remaining until offer ends"
+                className="inline-flex items-center gap-2 rounded-2xl border border-[#FFD700]/30 bg-[#080d1c]/80 px-3.5 py-2"
+              >
+                {[
+                  { label: "D", val: countdown.days },
+                  { label: "H", val: countdown.hours },
+                  { label: "M", val: countdown.minutes },
+                ].map((unit, idx) => (
+                  <div key={unit.label} className="flex items-center gap-2">
+                    <div className="text-center">
+                      <span className="font-mono text-base font-bold text-[#FFD700]">
+                        {String(unit.val).padStart(2, "0")}
+                      </span>
+                      <span className="ml-0.5 font-mono text-[10px] text-slate-300">
+                        {unit.label}
+                      </span>
+                    </div>
+                    {idx < 2 && <span className="text-[#FFD700]/50 font-mono">:</span>}
+                  </div>
+                ))}
+              </div>
+
+              <Link
+                href="/#claim-ticket"
+                className="btn-gold-shine inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-full px-7 py-3 text-xs font-bold uppercase tracking-widest"
+              >
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <span>Claim your golden ticket</span>
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* Main Footer Columns */}
         <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4 text-sm text-slate-200">
           {/* Column 1: Brand & Services */}
           <div className="space-y-3">
@@ -267,7 +167,7 @@ export function Footer() {
               {FOOTER_CONFIG.tagline}
             </p>
             <p className="text-xs leading-relaxed text-slate-300">
-              Website Development, Website Maintenance and Support, UI/UX Design, and AI Solutions.
+              Website Development, Maintenance &amp; Support, UI/UX Design, and AI Solutions for businesses in Andhra Pradesh &amp; Telangana.
             </p>
             <a
               href={FOOTER_CONFIG.websiteUrl}
@@ -280,16 +180,16 @@ export function Footer() {
             </a>
           </div>
 
-          {/* Column 2: Campaign */}
+          {/* Column 2: Offer & Sections */}
           <div>
             <h3 className="font-mono text-xs font-bold uppercase tracking-widest text-[#FFFDF7] mb-3">
-              Campaign
+              Explore
             </h3>
             <ul className="space-y-1 text-xs text-slate-200">
               {[
-                { label: "Register for Lucky Draw", href: "/#register" },
-                { label: "Check My Coupon", href: "/check-coupon" },
-                { label: "Draw Results", href: "/results" },
+                { label: "What You Get", href: "/#what-you-get" },
+                { label: "Services", href: "/#services" },
+                { label: "About Us", href: "/#about-us" },
                 { label: "How It Works", href: "/#how-it-works" },
                 { label: "FAQ", href: "/#faq" },
               ].map((item) => (
@@ -302,16 +202,16 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Column 3: Legal and Trust */}
+          {/* Column 3: Legal */}
           <div>
             <h3 className="font-mono text-xs font-bold uppercase tracking-widest text-[#FFFDF7] mb-3">
-              Legal and Trust
+              Legal
             </h3>
             <ul className="space-y-1 text-xs text-slate-200 mb-4">
               {[
-                { label: "Contest Rules", href: "/privacy" },
-                { label: "Terms and Conditions", href: "/privacy" },
+                { label: "Terms & Conditions", href: "/terms" },
                 { label: "Privacy Policy", href: "/privacy" },
+                { label: "Refund Policy", href: "/refund" },
               ].map((item) => (
                 <li key={item.label}>
                   <Link href={item.href} className="footer-link min-h-[38px] py-1">
@@ -322,25 +222,26 @@ export function Footer() {
             </ul>
             <div className="inline-flex items-center gap-2 rounded-xl border border-[#FFD700]/35 bg-[#FFD700]/10 px-3 py-2 text-[11px] font-medium text-[#FFFDF7]">
               <ShieldCheck className="h-4 w-4 shrink-0 text-[#FFD700]" aria-hidden="true" />
-              <span>Winners picked by secure random draw</span>
+              <span>Free claim · No upfront payment</span>
             </div>
           </div>
 
-          {/* Column 4: Connect */}
+          {/* Column 4: Contact Details */}
           <div className="space-y-3">
             <h3 className="font-mono text-xs font-bold uppercase tracking-widest text-[#FFFDF7]">
-              Connect
+              Contact Details
             </h3>
             <ul className="space-y-2 text-xs text-slate-200">
               <li className="flex items-center gap-2">
                 <Phone className="h-3.5 w-3.5 shrink-0 text-[#FFD700]" aria-hidden="true" />
                 <a
-                  href={`https://wa.me/${FOOTER_CONFIG.whatsappDigits}`}
+                  href={`https://wa.me/${OFFER_CONFIG.whatsappDigits}`}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => trackEvent("whatsapp_click", "footer_phone", "footer")}
                   className="footer-link py-1"
                 >
-                  {FOOTER_CONFIG.whatsappDisplay}
+                  {OFFER_CONFIG.whatsappDisplay}
                 </a>
               </li>
               <li className="flex items-center gap-2">
@@ -366,6 +267,9 @@ export function Footer() {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`SLRJ Digital on ${s.label}`}
+                      onClick={() => {
+                        if (s.isWa) trackEvent("whatsapp_click", "footer_social_icon", "footer");
+                      }}
                       className={`flex h-11 w-11 items-center justify-center rounded-xl border border-[#FFD700]/45 bg-[#FFD700]/5 text-[#FFD700] transition-all duration-200 hover:border-[#FFD700] hover:bg-[#FFD700]/15 hover:shadow-[0_0_20px_rgba(255,215,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700] ${
                         prefersReducedMotion ? "" : "hover:-translate-y-1.5"
                       }`}
@@ -379,34 +283,35 @@ export function Footer() {
           </div>
         </div>
 
-        {/* 4. AGENCY PROMO STRIP */}
+        {/* Agency Promo Strip */}
         <div className="flex flex-col items-center justify-between gap-4 rounded-2xl border border-[#FFD700]/25 bg-[#0c142d]/70 px-5 py-4 text-center sm:flex-row sm:text-left">
           <p className="text-xs sm:text-sm text-slate-200">
-            Need a website, UI/UX design or AI solution for your business?{" "}
-            <span className="font-semibold text-[#FFD700]">Get a free consultation</span>
+            Have a question before claiming?{" "}
+            <span className="font-semibold text-[#FFD700]">Chat directly with our team</span>
           </p>
           <a
             href={consultationHref}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => trackEvent("whatsapp_click", "footer_talk_to_slrj", "footer")}
             className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full border border-[#FFD700]/70 bg-[#FFD700]/10 px-5 py-2.5 text-xs font-bold text-[#FFD700] transition-all hover:bg-[#FFD700] hover:text-[#080d1c] hover:shadow-[0_0_22px_rgba(255,215,0,0.45)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]"
           >
             <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            <span>Talk to SLRJ Digital</span>
+            <span>WhatsApp {OFFER_CONFIG.whatsappDisplay}</span>
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </div>
 
-        {/* 5. BOTTOM BAR */}
+        {/* Bottom Bar */}
         <div className="flex flex-col items-center justify-between gap-4 border-t border-[#FFD700]/20 pt-6 text-xs text-slate-300 sm:flex-row">
-          <p>© 2027 {FOOTER_CONFIG.brandName}. All rights reserved.</p>
+          <p>© 2026 {FOOTER_CONFIG.brandName}. All rights reserved.</p>
 
           <div className="flex items-center gap-4">
-            <span>Made with love in India</span>
+            <span>Andhra Pradesh &amp; Telangana</span>
             {showBackToTop && (
               <button
                 type="button"
-                onClick={scrollToTop}
+                onClick={() => window.scrollTo({ top: 0, behavior: prefersReducedMotion ? "auto" : "smooth" })}
                 aria-label="Back to top"
                 className={`flex h-11 w-11 items-center justify-center rounded-full border border-[#FFD700]/60 bg-gradient-to-br from-[#FFD700] to-[#F5B301] text-[#080d1c] shadow-[0_0_18px_rgba(255,215,0,0.45)] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700] focus-visible:ring-offset-2 focus-visible:ring-offset-[#080d1c] ${
                   prefersReducedMotion ? "" : "hover:-translate-y-1 hover:scale-105"

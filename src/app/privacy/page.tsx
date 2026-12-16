@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
+import { OFFER_CONFIG } from "@/lib/offerConfig";
 
 export default function PrivacyPage() {
   return (
@@ -8,24 +9,24 @@ export default function PrivacyPage() {
       <Navbar />
       <main className="flex-1 mx-auto max-w-3xl px-4 py-12 sm:px-6 space-y-6 text-sm text-slate-300">
         <h1 className="font-[family-name:var(--font-playfair)] text-3xl font-bold text-gold-shimmer">
-          Rules, Terms &amp; Privacy Policy
+          Privacy Policy
         </h1>
         <div className="glass-luxury rounded-3xl p-6 sm:p-8 space-y-4 leading-relaxed">
           <p>
-            <strong>1. Eligibility &amp; Entry:</strong> Participation in the SLRJ Digital New Year 2027 Lucky Draw is completely free and open to individuals and business owners. Only one registration per WhatsApp phone number and per email address is allowed.
+            <strong>1. Information We Collect:</strong> When you claim your golden ticket on SLRJ Digital, we collect your name, WhatsApp number, business type, and city solely to issue your offer code and reach out for your free website consultation.
           </p>
           <p>
-            <strong>2. Fair Random Selection:</strong> On or after the published draw date, 3 distinct winning coupon numbers are chosen using a cryptographically secure random generator (`crypto.randomInt`), ensuring every active coupon has an equal chance.
+            <strong>2. How We Use Your Details:</strong> Your contact details are used only by the SLRJ Digital team to discuss your website, UI/UX, AI, or support requirements. We never sell, rent, or trade your personal or business information to third parties.
           </p>
           <p>
-            <strong>3. Privacy &amp; Data Protection:</strong> We collect your full name, WhatsApp phone number, email, and city solely to issue your coupon, contact winners, and share optional SLRJ Digital updates. On the public Results page, winner names are masked (e.g., &ldquo;Ra*** K.&rdquo;), and phone/email details are never exposed publicly.
+            <strong>3. Analytics &amp; Click Tracking:</strong> We record basic, non-intrusive form submission and WhatsApp button click counts to understand how visitors use this offer page and improve our service.
           </p>
           <p>
-            <strong>4. Prize Terms:</strong> Prizes are non-transferable and not redeemable for cash. Website development/AI/UI-UX prizes exclude third-party domain registration, web hosting, and paid software licenses unless explicitly stated.
+            <strong>4. Data Removal Requests:</strong> You may request deletion or correction of your details at any time by messaging us on WhatsApp at {OFFER_CONFIG.whatsappDisplay} or emailing slrj.digital@gmail.com.
           </p>
         </div>
         <Link href="/" className="btn-glass inline-flex rounded-xl px-5 py-2.5 text-xs font-semibold">
-          ← Back to Lucky Draw Home
+          ← Back to Offer Home
         </Link>
       </main>
       <Footer />

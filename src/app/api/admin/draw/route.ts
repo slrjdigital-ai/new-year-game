@@ -3,6 +3,12 @@ import { prisma } from "@/lib/prisma";
 import { getAdminSession } from "@/lib/auth";
 import { selectThreeCryptoWinners } from "@/lib/luckydraw";
 
+const TIER_PRIZES = [
+  "Gold Launch — 50% off website development + 3 months free maintenance",
+  "Silver Growth — 35% off website development + 2 months free maintenance",
+  "Bronze Start — 25% off website development + 1 month free maintenance",
+] as const;
+
 export async function POST() {
   try {
     const admin = await getAdminSession();
@@ -21,25 +27,41 @@ export async function POST() {
     const now = new Date();
     if (now < campaign.drawDate) {
       return NextResponse.json(
-        { error: `Draw cannot run before the scheduled draw date (${campaign.drawDate.toISOString()}).` },
+        { error: `Draw can only run on or after ${campaign.drawDate.toISOString()}.` },
         { status: 403 }
       );
     }
 
-    const eligibleCoupons = await prisma.coupon.findMany({
-      where: { status: "ACTIVE", isUnlocked: true },
-      include: { player: true },
+    // Entry is free: only include free registrations (amountPaid = 0)
+    const rawEligible = await prisma.coupon.findMany({
+      where: {
+        status: "ACTIVE",
+        isUnlocked: true,
+        player: { amountPaid: 0 },
+      },
+      include: {
+        player: {
+          select: { id: true, fullName: true, city: true },
+        },
+      },
+    });
+
+    // Guarantee one person can win only once by deduplicating on playerId
+    const seenPlayers = new Set<string>();
+    const eligibleCoupons = rawEligible.filter((c) => {
+      if (seenPlayers.has(c.playerId)) return false;
+      seenPlayers.add(c.playerId);
+      return true;
     });
 
     if (eligibleCoupons.length < 3) {
       return NextResponse.json(
-        { error: "At least 3 active coupons are required to select 3 distinct winners." },
+        { error: "At least 3 eligible free-registration coupons are required to run the draw." },
         { status: 400 }
       );
     }
 
     const [first, second, third] = selectThreeCryptoWinners(eligibleCoupons);
-    const prizes = [campaign.prizeFirst, campaign.prizeSecond, campaign.prizeThird];
     const picked = [first, second, third];
 
     await prisma.$transaction(async (tx) => {
@@ -57,7 +79,7 @@ export async function POST() {
           data: {
             rank: i + 1,
             couponId: picked[i].id,
-            prizeTitle: prizes[i],
+            prizeTitle: TIER_PRIZES[i],
             deliveryStatus: "PENDING",
           },
         });
@@ -65,7 +87,13 @@ export async function POST() {
 
       await tx.campaignConfig.update({
         where: { id: "default" },
-        data: { drawCompleted: true, registrationsOpen: false },
+        data: {
+          drawCompleted: true,
+          registrationsOpen: false,
+          prizeFirst: TIER_PRIZES[0],
+          prizeSecond: TIER_PRIZES[1],
+          prizeThird: TIER_PRIZES[2],
+        },
       });
 
       await tx.auditLog.create({
@@ -74,24 +102,45 @@ export async function POST() {
           adminEmail: admin.email,
           action: "LUCKY_DRAW_EXECUTED",
           details: JSON.stringify({
+            executedAt: now.toISOString(),
+            adminEmail: admin.email,
             totalEligibleCoupons: eligibleCoupons.length,
             winners: picked.map((c, idx) => ({
               rank: idx + 1,
               couponNumber: c.couponNumber,
-              playerId: c.playerId,
+              maskedName: c.player.fullName,
+              city: c.player.city,
+              prizeTitle: TIER_PRIZES[idx],
             })),
-            executedAt: now.toISOString(),
           }),
         },
       });
     });
 
     const winners = await prisma.winner.findMany({
-      include: { coupon: { include: { player: true } } },
+      include: {
+        coupon: {
+          include: {
+            player: { select: { fullName: true, city: true } },
+          },
+        },
+      },
       orderBy: { rank: "asc" },
     });
 
-    return NextResponse.json({ winners });
+    return NextResponse.json({
+      eligibleCount: eligibleCoupons.length,
+      winners: winners.map((w) => ({
+        id: w.id,
+        rank: w.rank,
+        couponNumber: w.coupon.couponNumber,
+        maskedName: w.coupon.player.fullName,
+        city: w.coupon.player.city,
+        prizeTitle: w.prizeTitle,
+        deliveryStatus: w.deliveryStatus,
+        drawnAt: w.drawnAt,
+      })),
+    });
   } catch (err) {
     console.error("Run draw error:", err);
     return NextResponse.json({ error: "Failed to execute lucky draw." }, { status: 500 });

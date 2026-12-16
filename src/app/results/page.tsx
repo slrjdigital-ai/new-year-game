@@ -1,16 +1,12 @@
-"use client";
-
 import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
-import { FireworksCanvas } from "@/components/FireworksCanvas";
 import { WinnersRevealStage } from "@/components/WinnersRevealStage";
+import { Footer } from "@/components/Footer";
 
 export default function ResultsPage() {
   return (
-    <div className="relative min-h-screen flex flex-col">
-      <FireworksCanvas />
+    <div className="min-h-screen flex flex-col">
       <Navbar />
-      <main className="relative z-10 flex-1 flex items-center">
+      <main className="flex-1 flex flex-col justify-center">
         <WinnersRevealStage />
       </main>
       <Footer />

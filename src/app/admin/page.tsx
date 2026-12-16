@@ -12,6 +12,7 @@ import {
   Download,
   History,
   LogOut,
+  Play,
   Search,
   Settings,
   Sparkles,
@@ -20,6 +21,34 @@ import {
   Users,
   X,
 } from "lucide-react";
+import {
+  LuckyDrawPresentation,
+  type PresentationWinner,
+} from "@/components/LuckyDrawPresentation";
+
+const REHEARSAL_DUMMY_WINNERS: PresentationWinner[] = [
+  {
+    rank: 1,
+    couponNumber: "SLRJ-2027-00104",
+    maskedName: "Ramesh Kumar",
+    city: "Hyderabad",
+    prizeTitle: "Gold Launch — 50% off website development + 3 months free maintenance",
+  },
+  {
+    rank: 2,
+    couponNumber: "SLRJ-2027-00219",
+    maskedName: "Srinivas Rao",
+    city: "Vijayawada",
+    prizeTitle: "Silver Growth — 35% off website development + 2 months free maintenance",
+  },
+  {
+    rank: 3,
+    couponNumber: "SLRJ-2027-00382",
+    maskedName: "Ananya Prasad",
+    city: "Visakhapatnam",
+    prizeTitle: "Bronze Start — 25% off website development + 1 month free maintenance",
+  },
+];
 
 interface PlayerRow {
   id: string;
@@ -58,6 +87,7 @@ interface CampaignData {
 
 interface DashboardData {
   totalRegistrations: number;
+  eligibleFreeCount?: number;
   registrationsPerDay: { date: string; count: number }[];
   cityBreakdown: { city: string; count: number }[];
   players: PlayerRow[];
@@ -82,6 +112,9 @@ export default function AdminDashboardPage() {
 
   const [drawing, setDrawing] = useState(false);
   const [revealedCount, setRevealedCount] = useState(0);
+  const [presentationOpen, setPresentationOpen] = useState(false);
+  const [presentationIsRehearsal, setPresentationIsRehearsal] = useState(false);
+  const [presentationWinners, setPresentationWinners] = useState<PresentationWinner[]>([]);
   const [slotTicker, setSlotTicker] = useState("SLRJ-2027-?????");
 
   const showToast = (msg: string) => {
@@ -143,37 +176,66 @@ export default function AdminDashboardPage() {
   const executeDraw = async () => {
     setConfirmModal(false);
     setDrawing(true);
-    setRevealedCount(0);
-
-    const tickerId = setInterval(() => {
-      setSlotTicker(`SLRJ-2027-${String(Math.floor(Math.random() * 90000) + 10000)}`);
-    }, 65);
 
     try {
-      const res = await fetch("/api/admin/draw", { method: "POST" });
+      const res = await fetch("/api/admin/draw", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
       const json = await res.json();
       if (!res.ok) {
-        clearInterval(tickerId);
         setDrawing(false);
         showToast(json.error || "Draw failed");
         return;
       }
 
-      setTimeout(() => setRevealedCount(1), 1000);
-      setTimeout(() => setRevealedCount(2), 2100);
-      setTimeout(async () => {
-        clearInterval(tickerId);
-        setRevealedCount(3);
-        setDrawing(false);
-        confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 }, colors: ["#FFD700", "#F5B301", "#FFFFFF"] });
-        showToast("3 Winners Selected & Logged!");
-        await loadData();
-      }, 3200);
+      const savedWinners: PresentationWinner[] = (json.winners || []).map(
+        (w: {
+          rank: 1 | 2 | 3;
+          couponNumber: string;
+          maskedName: string;
+          city: string;
+          prizeTitle: string;
+        }) => ({
+          rank: w.rank,
+          couponNumber: w.couponNumber,
+          maskedName: w.maskedName,
+          city: w.city,
+          prizeTitle: w.prizeTitle,
+        })
+      );
+
+      setDrawing(false);
+      setRevealedCount(3);
+      setPresentationWinners(savedWinners);
+      setPresentationIsRehearsal(false);
+      setPresentationOpen(true);
+      showToast("3 Winners Selected & Saved!");
+      await loadData();
     } catch {
-      clearInterval(tickerId);
       setDrawing(false);
       showToast("Network error during draw");
     }
+  };
+
+  const openRehearsalPresentation = () => {
+    setPresentationWinners(REHEARSAL_DUMMY_WINNERS);
+    setPresentationIsRehearsal(true);
+    setPresentationOpen(true);
+  };
+
+  const openSavedReplay = () => {
+    if (!data?.winners || data.winners.length === 0) return;
+    const saved: PresentationWinner[] = data.winners.map((w) => ({
+      rank: w.rank as 1 | 2 | 3,
+      couponNumber: w.coupon.couponNumber,
+      maskedName: w.coupon.player.fullName,
+      city: w.coupon.player.city,
+      prizeTitle: w.prizeTitle,
+    }));
+    setPresentationWinners(saved);
+    setPresentationIsRehearsal(false);
+    setPresentationOpen(true);
   };
 
   const handlePublishResults = async () => {
@@ -260,7 +322,9 @@ export default function AdminDashboardPage() {
   }
 
   const maxDaily = Math.max(1, ...data.registrationsPerDay.map((d) => d.count));
-  const canRunDraw = !data.campaign.drawCompleted && new Date() >= new Date(data.campaign.drawDate);
+  const eligibleCount = data.eligibleFreeCount ?? data.totalRegistrations;
+  const isDrawDateReached = new Date() >= new Date(data.campaign.drawDate);
+  const canRunDraw = !data.campaign.drawCompleted && eligibleCount >= 3 && isDrawDateReached;
   const sortedPlayers = [...data.players].sort((a, b) =>
     sortAsc
       ? a.fullName.localeCompare(b.fullName)
@@ -284,6 +348,9 @@ export default function AdminDashboardPage() {
           <div className="flex items-center gap-3">
             <Link href="/results" className="text-xs font-mono text-slate-300 hover:text-yellow-200">
               Results Page
+            </Link>
+            <Link href="/" className="text-xs font-mono text-slate-300 hover:text-yellow-200">
+              Offer Page
             </Link>
             <a
               href="/api/admin/dashboard?format=csv"
@@ -788,11 +855,23 @@ export default function AdminDashboardPage() {
                   Cryptographic Lucky Draw Engine
                 </h2>
                 <p className="text-xs text-slate-300 mt-1">
-                  Draw Date: {new Date(data.campaign.drawDate).toLocaleString()} • Eligible Coupons:{" "}
-                  {data.totalRegistrations}
+                  Draw Date: {new Date(data.campaign.drawDate).toLocaleString()} • Eligible Free Tickets:{" "}
+                  <strong className={eligibleCount < 3 ? "text-amber-300" : "text-emerald-300"}>
+                    {eligibleCount}
+                  </strong>
+                  {eligibleCount < 3 && !data.campaign.drawCompleted && " (Need at least 3 to run draw)"}
                 </p>
               </div>
               <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={openRehearsalPresentation}
+                  className="btn-glass inline-flex items-center gap-2 rounded-xl border-amber-400/40 px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-amber-200 hover:border-amber-300"
+                >
+                  <Play className="h-4 w-4 text-amber-300" />
+                  Rehearsal Mode
+                </button>
+
                 {!data.campaign.drawCompleted && (
                   <button
                     type="button"
@@ -802,12 +881,26 @@ export default function AdminDashboardPage() {
                   >
                     <Sparkles className="h-4 w-4" />
                     {drawing
-                      ? "DRAWING..."
-                      : canRunDraw
-                        ? "Run Draw"
-                        : "Locked Until Draw Date"}
+                      ? "SAVING & LAUNCHING..."
+                      : !isDrawDateReached
+                        ? "Locked Until Draw Date"
+                        : eligibleCount < 3
+                          ? "Need 3+ Free Tickets"
+                          : "Run Draw"}
                   </button>
                 )}
+
+                {data.campaign.drawCompleted && data.winners.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={openSavedReplay}
+                    className="btn-glass inline-flex items-center gap-2 rounded-xl border-yellow-400/50 px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-yellow-200"
+                  >
+                    <Play className="h-4 w-4 text-yellow-300" />
+                    Replay Presentation
+                  </button>
+                )}
+
                 {data.campaign.drawCompleted && !data.campaign.resultsPublished && (
                   <button
                     type="button"
@@ -1039,6 +1132,20 @@ export default function AdminDashboardPage() {
           </motion.div>
         )}
       </AnimatePresence>
+      <LuckyDrawPresentation
+        open={presentationOpen}
+        onClose={() => setPresentationOpen(false)}
+        winners={presentationWinners}
+        totalTickets={presentationIsRehearsal ? 250 : eligibleCount}
+        isRehearsal={presentationIsRehearsal}
+        ticketNumbers={
+          presentationIsRehearsal
+            ? undefined
+            : data.players
+                .map((p) => p.coupon?.couponNumber)
+                .filter((n): n is string => Boolean(n))
+        }
+      />
     </div>
   );
 }

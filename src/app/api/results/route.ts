@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { maskWinnerName } from "@/lib/luckydraw";
 import { ensureSeeded } from "@/lib/seed";
 
 export async function GET() {
@@ -37,7 +36,7 @@ export async function GET() {
       winners: winners.map((w) => ({
         rank: w.rank,
         couponNumber: w.coupon.couponNumber,
-        maskedName: maskWinnerName(w.coupon.player.fullName),
+        maskedName: w.coupon.player.fullName,
         city: w.coupon.player.city,
         prizeTitle: w.prizeTitle,
         drawnAt: w.drawnAt,
