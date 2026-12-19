@@ -88,6 +88,15 @@ interface CampaignData {
 interface DashboardData {
   totalRegistrations: number;
   eligibleFreeCount?: number;
+  totalReferrals?: number;
+  totalShareClicks?: number;
+  topReferrers?: {
+    couponNumber: string;
+    fullName: string;
+    city: string;
+    shareClicks: number;
+    referrals: number;
+  }[];
   registrationsPerDay: { date: string; count: number }[];
   cityBreakdown: { city: string; count: number }[];
   players: PlayerRow[];
@@ -455,18 +464,12 @@ export default function AdminDashboardPage() {
 
         {tab === "overview" && (
           <div className="space-y-6">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 { label: "TOTAL REGISTRATIONS", val: String(data.totalRegistrations) },
+                { label: "REFERRALS BROUGHT", val: String(data.totalReferrals || 0) },
+                { label: "SHARE CLICKS", val: String(data.totalShareClicks || 0) },
                 { label: "TOP CITY", val: `${data.cityBreakdown[0]?.city || "—"} (${data.cityBreakdown[0]?.count || 0})` },
-                {
-                  label: "DRAW STATUS",
-                  val: data.campaign.resultsPublished
-                    ? "PUBLISHED LIVE"
-                    : data.campaign.drawCompleted
-                      ? "DRAWN (UNPUBLISHED)"
-                      : "UPCOMING",
-                },
               ].map((stat, i) => (
                 <motion.div
                   key={stat.label}
@@ -765,6 +768,60 @@ export default function AdminDashboardPage() {
                   })()
                 )}
               </div>
+            </div>
+
+            {/* Top Referrers Leaderboard */}
+            <div className="glass-luxury rounded-2xl p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-[family-name:var(--font-playfair)] text-xl font-bold text-white">
+                    WhatsApp Share &amp; Referral Analytics
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Tracks unique ticket referral sign-ups (`?ref=`) and WhatsApp share button clicks.
+                  </p>
+                </div>
+                <span className="rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-bold text-emerald-200">
+                  {data.totalReferrals || 0} VERIFIED REFERRALS
+                </span>
+              </div>
+
+              {!data.topReferrers || data.topReferrers.length === 0 ? (
+                <p className="text-xs text-slate-400 py-4 text-center">
+                  No share clicks or referral sign-ups recorded yet.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-white/10 font-mono text-[10px] uppercase text-slate-400">
+                      <tr>
+                        <th className="py-2 pr-4">Ticket #</th>
+                        <th className="py-2 pr-4">Name</th>
+                        <th className="py-2 pr-4">City</th>
+                        <th className="py-2 pr-4 text-right">Share Clicks</th>
+                        <th className="py-2 text-right">Referrals</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {data.topReferrers.map((r) => (
+                        <tr key={r.couponNumber} className="hover:bg-white/[0.03]">
+                          <td className="py-2.5 pr-4 font-mono text-yellow-300 font-semibold">
+                            {r.couponNumber}
+                          </td>
+                          <td className="py-2.5 pr-4 text-white">{r.fullName}</td>
+                          <td className="py-2.5 pr-4 text-slate-300">{r.city}</td>
+                          <td className="py-2.5 pr-4 text-right font-mono text-slate-200">
+                            {r.shareClicks}
+                          </td>
+                          <td className="py-2.5 text-right font-mono font-bold text-emerald-300">
+                            {r.referrals}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         )}

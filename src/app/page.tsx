@@ -123,9 +123,25 @@ export default function HomePage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [claimed, setClaimed] = useState<ClaimedTicket | null>(null);
+  const [referredBy, setReferredBy] = useState("");
 
   useEffect(() => {
     setCaptcha(generateHardCaptcha());
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const urlRef = (params.get("ref") || "").trim().toUpperCase();
+      if (/^SLRJ-2027-\d+$/.test(urlRef)) {
+        localStorage.setItem("slrj_ref", urlRef);
+        setReferredBy(urlRef);
+      } else {
+        const savedRef = (localStorage.getItem("slrj_ref") || "").trim().toUpperCase();
+        if (/^SLRJ-2027-\d+$/.test(savedRef)) {
+          setReferredBy(savedRef);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
   }, []);
 
   const isCaptchaCorrect =
@@ -155,6 +171,7 @@ export default function HomePage() {
           captchaC: captcha.c,
           captchaOp: captcha.op,
           captchaAnswer: Number(captcha.answer),
+          referredBy,
         }),
       });
       const json = await res.json();
@@ -636,6 +653,13 @@ export default function HomePage() {
                     Lucky Draw: 31 Dec 2026 (Evening)
                   </span>
                 </div>
+
+                {referredBy && (
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/45 bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-semibold text-emerald-200">
+                    <Ticket className="h-3 w-3 text-emerald-300" />
+                    <span>Referred by ticket {referredBy}</span>
+                  </div>
+                )}
 
                 <h2 className="font-[family-name:var(--font-playfair)] text-3xl sm:text-4xl font-bold text-gold-shimmer">
                   Claim Your Golden Ticket

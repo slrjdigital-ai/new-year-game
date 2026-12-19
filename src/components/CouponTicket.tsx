@@ -136,12 +136,13 @@ export function CouponTicket({
   };
 
   const handleShareWhatsApp = async () => {
-    trackEvent("whatsapp_click", "ticket_share", "coupon_ticket");
+    trackEvent("whatsapp_click", offerCode, "ticket_share");
     setSharing(true);
     setShareHint(null);
     const origin =
       typeof window !== "undefined" ? window.location.origin : "https://offer.slrjdigital.in";
-    const shareText = `I just received my SLRJ Digital New Year 2027 Golden Ticket! Unique Ticket Number: ${offerCode}. Register free at ${origin}`;
+    const referralUrl = `${origin}/?ref=${encodeURIComponent(offerCode)}`;
+    const shareText = `I just received my SLRJ Digital New Year 2027 Golden Ticket! Unique Ticket Number: ${offerCode}. Register free using my link: ${referralUrl}`;
 
     try {
       const canvas = await buildTicketCanvas();

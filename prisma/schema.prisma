@@ -15,6 +15,7 @@ model Player {
   email             String   @unique
   businessType      String   @default("")
   city              String
+  referredBy        String?
   acceptedTerms     Boolean  @default(true)
   razorpayOrderId   String?  @unique
   razorpayPaymentId String?  @unique

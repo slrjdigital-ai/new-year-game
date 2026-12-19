@@ -23,6 +23,7 @@ const leadSchema = z.object({
   captchaC: z.number().int().optional().default(0),
   captchaOp: z.enum(["add", "sub", "mul_add", "mul_sub"]),
   captchaAnswer: z.number().int(),
+  referredBy: z.string().max(40).optional().default(""),
   websiteHoneypot: z.string().optional().default(""),
 });
 
@@ -113,6 +114,19 @@ export async function POST(req: Request) {
     // Synthesize unique placeholder email because the existing DB schema has email @unique NOT NULL
     const syntheticEmail = `${cleanPhone.replace(/\+/g, "")}@lead.slrjdigital.in`;
 
+    // Validate optional referral ticket code
+    let validReferredBy: string | null = null;
+    const rawRef = data.referredBy.trim().toUpperCase();
+    if (rawRef && /^SLRJ-2027-\d+$/.test(rawRef)) {
+      const refCoupon = await prisma.coupon.findUnique({
+        where: { couponNumber: rawRef },
+        include: { player: { select: { phone: true } } },
+      });
+      if (refCoupon && refCoupon.player.phone !== cleanPhone) {
+        validReferredBy = refCoupon.couponNumber;
+      }
+    }
+
     const createdPlayer = await prisma.player.create({
       data: {
         fullName: cleanName,
@@ -120,6 +134,7 @@ export async function POST(req: Request) {
         email: syntheticEmail,
         businessType: cleanBusiness,
         city: cleanCity,
+        referredBy: validReferredBy,
         acceptedTerms: true,
         amountPaid: 0,
       },
