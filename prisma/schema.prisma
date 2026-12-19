@@ -13,6 +13,7 @@ model Player {
   fullName          String
   phone             String   @unique
   email             String   @unique
+  businessName      String   @default("")
   businessType      String   @default("")
   city              String
   referredBy        String?

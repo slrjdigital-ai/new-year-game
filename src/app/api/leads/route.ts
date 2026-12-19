@@ -13,6 +13,8 @@ const leadSchema = z.object({
     .min(8, "Please enter a valid WhatsApp number")
     .max(20)
     .regex(/^[+\d\s()-]{8,20}$/, "Invalid WhatsApp number format"),
+  email: z.string().email("Please enter a valid email address").max(160),
+  businessName: z.string().min(2, "Please enter your business name").max(120),
   businessType: z.string().min(2, "Please enter your business type").max(100),
   city: z.string().min(2, "Please enter your city").max(100),
   acceptedTerms: z.literal(true, {
@@ -79,6 +81,8 @@ export async function POST(req: Request) {
     }
 
     const cleanName = sanitizeText(data.fullName, 120);
+    const cleanEmail = data.email.trim().toLowerCase();
+    const cleanBusinessName = sanitizeText(data.businessName, 120);
     const cleanBusiness = sanitizeText(data.businessType, 100);
     const cleanCity = sanitizeText(data.city, 100);
 
@@ -104,15 +108,25 @@ export async function POST(req: Request) {
       );
     }
 
+    const existingEmail = await prisma.player.findUnique({
+      where: { email: cleanEmail },
+      include: { coupon: true },
+    });
+    if (existingEmail && existingEmail.coupon) {
+      return NextResponse.json(
+        {
+          error: "This email address is already registered. Only one ticket per person is allowed.",
+        },
+        { status: 409 }
+      );
+    }
+
     const latestCoupon = await prisma.coupon.findFirst({
       orderBy: { couponNumber: "desc" },
       select: { couponNumber: true },
     });
     const lastSeqMatch = latestCoupon?.couponNumber?.match(/(\d+)$/);
     const seq = lastSeqMatch ? Number(lastSeqMatch[1]) + 1 : 1;
-
-    // Synthesize unique placeholder email because the existing DB schema has email @unique NOT NULL
-    const syntheticEmail = `${cleanPhone.replace(/\+/g, "")}@lead.slrjdigital.in`;
 
     // Validate optional referral ticket code
     let validReferredBy: string | null = null;
@@ -131,7 +145,8 @@ export async function POST(req: Request) {
       data: {
         fullName: cleanName,
         phone: cleanPhone,
-        email: syntheticEmail,
+        email: cleanEmail,
+        businessName: cleanBusinessName,
         businessType: cleanBusiness,
         city: cleanCity,
         referredBy: validReferredBy,
@@ -141,6 +156,7 @@ export async function POST(req: Request) {
       select: {
         id: true,
         fullName: true,
+        businessName: true,
         businessType: true,
         city: true,
       },

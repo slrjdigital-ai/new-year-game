@@ -59,7 +59,7 @@ export async function GET(req: Request) {
     const filteredPlayers = players.filter((p) => {
       if (cityFilter !== "ALL" && p.city.toLowerCase() !== cityFilter.toLowerCase()) return false;
       if (search) {
-        const hay = `${p.fullName} ${p.phone} ${p.email} ${p.city} ${p.coupon?.couponNumber || ""} ${p.referredBy || ""}`.toLowerCase();
+        const hay = `${p.fullName} ${p.phone} ${p.email} ${p.businessName || ""} ${p.businessType || ""} ${p.city} ${p.coupon?.couponNumber || ""} ${p.referredBy || ""}`.toLowerCase();
         if (!hay.includes(search)) return false;
       }
       return true;
@@ -71,6 +71,8 @@ export async function GET(req: Request) {
         "FullName",
         "WhatsAppPhone",
         "Email",
+        "BusinessName",
+        "BusinessType",
         "City",
         "Status",
         "ReferredBy",
@@ -85,6 +87,8 @@ export async function GET(req: Request) {
           p.fullName,
           p.phone,
           p.email,
+          p.businessName || "",
+          p.businessType || "",
           p.city,
           p.coupon?.status || "ACTIVE",
           p.referredBy || "",

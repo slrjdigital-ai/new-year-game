@@ -106,6 +106,8 @@ export default function HomePage() {
   const [form, setForm] = useState({
     fullName: "",
     phone: "",
+    email: "",
+    businessName: "",
     businessType: "",
     city: "",
     acceptedTerms: false,
@@ -728,6 +730,52 @@ export default function HomePage() {
                         }`}
                       />
                       {form.phone.replace(/\D/g, "").length >= 10 && (
+                        <Check className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-emerald-400" />
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="email" className="block text-xs font-mono text-slate-300 mb-1.5">
+                      Email Address *
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="email"
+                        required
+                        type="email"
+                        placeholder="you@example.com"
+                        value={form.email}
+                        onChange={(e) => setForm({ ...form, email: e.target.value })}
+                        className={`${inputClass} ${
+                          /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
+                            ? "border-emerald-400/55 pr-9"
+                            : ""
+                        }`}
+                      />
+                      {/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && (
+                        <Check className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-emerald-400" />
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="businessName" className="block text-xs font-mono text-slate-300 mb-1.5">
+                      Business Name *
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="businessName"
+                        required
+                        type="text"
+                        placeholder="Sri Sai Jewellers"
+                        value={form.businessName}
+                        onChange={(e) => setForm({ ...form, businessName: e.target.value })}
+                        className={`${inputClass} ${
+                          form.businessName.trim().length >= 2 ? "border-emerald-400/55 pr-9" : ""
+                        }`}
+                      />
+                      {form.businessName.trim().length >= 2 && (
                         <Check className="pointer-events-none absolute right-3 top-3.5 h-4 w-4 text-emerald-400" />
                       )}
                     </div>
