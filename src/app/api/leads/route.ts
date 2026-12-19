@@ -31,6 +31,13 @@ const leadSchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    if (Date.now() >= new Date(OFFER_CONFIG.registrationEndIso).getTime()) {
+      return NextResponse.json(
+        { error: "Registrations closed after 30 December 2026." },
+        { status: 403 }
+      );
+    }
+
     await ensureSeeded();
 
     const ip = getClientIp(req);

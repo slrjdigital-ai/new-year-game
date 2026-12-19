@@ -62,10 +62,14 @@ function getMiniCountdown(targetIso: string) {
 export function Footer() {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0 });
+  const [registrationClosed, setRegistrationClosed] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
 
   useEffect(() => {
-    const update = () => setCountdown(getMiniCountdown(OFFER_CONFIG.validUntilIso));
+    const update = () => {
+      setCountdown(getMiniCountdown(OFFER_CONFIG.validUntilIso));
+      setRegistrationClosed(Date.now() >= new Date(OFFER_CONFIG.registrationEndIso).getTime());
+    };
     const initId = setTimeout(update, 0);
     const id = setInterval(update, 15000);
     return () => {
@@ -143,13 +147,23 @@ export function Footer() {
                 ))}
               </div>
 
-              <Link
-                href="/#claim-ticket"
-                className="btn-gold-shine inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-full px-7 py-3 text-xs font-bold uppercase tracking-widest"
-              >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>Claim your golden ticket</span>
-              </Link>
+              {registrationClosed ? (
+                <Link
+                  href="/results"
+                  className="btn-gold-shine inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-full px-7 py-3 text-xs font-bold uppercase tracking-widest"
+                >
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  <span>View Draw Results</span>
+                </Link>
+              ) : (
+                <Link
+                  href="/#claim-ticket"
+                  className="btn-gold-shine inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-full px-7 py-3 text-xs font-bold uppercase tracking-widest"
+                >
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  <span>Claim your golden ticket</span>
+                </Link>
+              )}
             </div>
           </div>
         </section>

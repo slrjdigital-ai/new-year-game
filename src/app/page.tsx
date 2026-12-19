@@ -126,9 +126,14 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [claimed, setClaimed] = useState<ClaimedTicket | null>(null);
   const [referredBy, setReferredBy] = useState("");
+  const [registrationClosed, setRegistrationClosed] = useState(false);
 
   useEffect(() => {
     setCaptcha(generateHardCaptcha());
+    const checkClosed = () =>
+      setRegistrationClosed(Date.now() >= new Date(OFFER_CONFIG.registrationEndIso).getTime());
+    checkClosed();
+    const timer = setInterval(checkClosed, 60000);
     try {
       const params = new URLSearchParams(window.location.search);
       const urlRef = (params.get("ref") || "").trim().toUpperCase();
@@ -144,6 +149,7 @@ export default function HomePage() {
     } catch {
       // ignore storage errors
     }
+    return () => clearInterval(timer);
   }, []);
 
   const isCaptchaCorrect =
@@ -279,14 +285,24 @@ export default function HomePage() {
             </div>
 
             <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3.5 w-full sm:w-auto">
-              <a
-                href="#claim-ticket"
-                className="btn-gold-shine inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-8 py-4 text-xs font-bold uppercase tracking-widest"
-              >
-                <Ticket className="h-4 w-4" />
-                <span>Claim your golden ticket</span>
-                <ArrowDown className="h-4 w-4" />
-              </a>
+              {registrationClosed ? (
+                <Link
+                  href="/results"
+                  className="btn-gold-shine inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-8 py-4 text-xs font-bold uppercase tracking-widest"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>Check Draw Results</span>
+                </Link>
+              ) : (
+                <a
+                  href="#claim-ticket"
+                  className="btn-gold-shine inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl px-8 py-4 text-xs font-bold uppercase tracking-widest"
+                >
+                  <Ticket className="h-4 w-4" />
+                  <span>Claim your golden ticket</span>
+                  <ArrowDown className="h-4 w-4" />
+                </a>
+              )}
 
               <a
                 href={`https://wa.me/${OFFER_CONFIG.whatsappDigits}?text=${encodeURIComponent(
@@ -609,7 +625,33 @@ export default function HomePage() {
 
         {/* 8. SHORT CLAIM FORM + FLIPPING GOLDEN TICKET REWARD */}
         <section id="claim-ticket" className="mx-auto max-w-3xl px-4 py-12 sm:py-16 sm:px-6">
-          {claimed ? (
+          {registrationClosed ? (
+            <motion.div
+              {...scrollMotion}
+              className="glass-luxury relative overflow-hidden rounded-3xl border border-yellow-400/35 p-8 sm:p-10 text-center space-y-4"
+            >
+              <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/50 bg-amber-500/15 px-3.5 py-1 font-mono text-[11px] font-bold uppercase tracking-wider text-amber-200">
+                Registration Closed
+              </span>
+              <h2 className="font-[family-name:var(--font-playfair)] text-2xl sm:text-3xl font-bold text-gold-shimmer">
+                Registrations Ended on 30 December 2026
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-300 max-w-md mx-auto leading-relaxed">
+                Thank you for your interest! The registration window (20–30 Dec 2026) is now closed. Lucky Draw takes place on{" "}
+                <strong className="text-white">{OFFER_CONFIG.drawDateDisplay}</strong> and winners are announced on{" "}
+                <strong className="text-yellow-300">{OFFER_CONFIG.announcementDisplay}</strong>.
+              </p>
+              <div className="pt-2">
+                <Link
+                  href="/results"
+                  className="btn-gold-shine inline-flex items-center justify-center gap-2 rounded-xl px-7 py-3.5 text-xs font-bold uppercase tracking-widest"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>View Draw Results</span>
+                </Link>
+              </div>
+            </motion.div>
+          ) : claimed ? (
             <div className="space-y-4">
               <CouponTicket
                 offerCode={claimed.offerCode}

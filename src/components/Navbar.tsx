@@ -1,9 +1,21 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Sparkles, HelpCircle, Gift } from "lucide-react";
+import { Sparkles, HelpCircle, Gift, Trophy } from "lucide-react";
+import { OFFER_CONFIG } from "@/lib/offerConfig";
 
 export function Navbar() {
+  const [registrationClosed, setRegistrationClosed] = useState(false);
+
+  useEffect(() => {
+    const check = () =>
+      setRegistrationClosed(Date.now() >= new Date(OFFER_CONFIG.registrationEndIso).getTime());
+    check();
+    const id = setInterval(check, 60000);
+    return () => clearInterval(id);
+  }, []);
+
   return (
     <div className="relative z-30 mx-auto flex w-full max-w-6xl flex-col items-center gap-3 px-4 pt-4 pb-2 sm:px-6 md:flex-row md:justify-between">
       <Link
@@ -38,13 +50,23 @@ export function Navbar() {
           <span>FAQ</span>
         </Link>
 
-        <Link
-          href="/#claim-ticket"
-          className="btn-gold-shine inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap"
-        >
-          <Sparkles className="h-3.5 w-3.5 shrink-0" />
-          <span>Claim your golden ticket</span>
-        </Link>
+        {registrationClosed ? (
+          <Link
+            href="/results"
+            className="btn-gold-shine inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap"
+          >
+            <Trophy className="h-3.5 w-3.5 shrink-0" />
+            <span>Draw Results</span>
+          </Link>
+        ) : (
+          <Link
+            href="/#claim-ticket"
+            className="btn-gold-shine inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap"
+          >
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            <span>Claim your golden ticket</span>
+          </Link>
+        )}
       </nav>
     </div>
   );

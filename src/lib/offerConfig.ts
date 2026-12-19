@@ -10,6 +10,7 @@ export interface LaunchOfferTier {
 export const OFFER_CONFIG = {
   startingPriceInr: "9,999",
   registrationWindowDisplay: "20 Dec – 30 Dec 2026",
+  registrationEndIso: "2026-12-30T18:30:00.000Z", // Ends right after 30 Dec 2026 (31 Dec 00:00 IST)
   drawDateDisplay: "31 December 2026 (Evening)",
   announcementDisplay: "1 January 2027 at 10:40 AM IST",
   validUntilDisplay: "1 January 2027, 10:40 AM IST",
